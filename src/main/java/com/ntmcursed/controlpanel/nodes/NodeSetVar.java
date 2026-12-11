@@ -81,7 +81,7 @@ public class NodeSetVar extends NodeOutput {
 		global = tag.getBoolean("global");
 		varName = tag.getString("varName");
 		super.readFromNBT(tag, sys);
-		refreshVariableReference();
+		refreshVariableReference(true);
 	}
 
 	public void setVarSelector() {
@@ -113,11 +113,11 @@ public class NodeSetVar extends NodeOutput {
 	public NodeSetVar setData(String varName, boolean isGlobal) {
 		this.varName = varName;
 		this.global = isGlobal;
-		refreshVariableReference();
+		refreshVariableReference(false);
 		return this;
 	}
 
-	private void refreshVariableReference() {
+	private void refreshVariableReference(boolean preserveDefault) {
 		setVarSelector();
 		if (varName.isEmpty()) {
 			return;
@@ -126,8 +126,14 @@ public class NodeSetVar extends NodeOutput {
 		if (val == null) {
 			return;
 		}
-		this.inputs.get(0).type = val.getType();
-		this.inputs.get(0).setDefault(val);
+		NodeConnection in = this.inputs.get(0);
+		in.type = val.getType();
+		if (!preserveDefault || in.defaultValue == null || in.defaultValue.getType() != val.getType()) {
+			in.setDefault(val.copy());
+		} else {
+			// Rebuild enumSelector if needed without overwriting the deserialized value
+			in.setDefault(in.defaultValue);
+		}
 	}
 
 	@Override

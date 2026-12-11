@@ -50,6 +50,7 @@ public class CursedAddon {
 	public void init(FMLInitializationEvent event) {
 		CursedBlocks.registerTileEntities();
 		CursedRecipes.register();
+		CursedRecipes.registerMachineRecipeListener();
 		ControlEvent.init();
 		com.ntmcursed.controlpanel.instruments.AddonControlType.init();
 		com.ntmcursed.controlpanel.instruments.AddonInstrumentRegister.register();

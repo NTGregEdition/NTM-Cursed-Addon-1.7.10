@@ -105,7 +105,7 @@ public class MeterHorizontal extends Control {
 
 	@Override
 	public float[] getSize() {
-		return new float[] { length, 1F, 0.01F };
+		return new float[] { 5F, 1F, 0.01F };
 	}
 
 	@Override
@@ -115,12 +115,10 @@ public class MeterHorizontal extends Control {
 
 	@Override
 	public void fillBox(float[] box) {
-		float halfW = length / 2F;
-		float halfH = getSize()[1] / 2F;
-		box[0] = posX - halfW;
-		box[1] = posY - halfH;
-		box[2] = posX + halfW;
-		box[3] = posY + halfH;
+		box[0] = posX;
+		box[1] = posY;
+		box[2] = posX + length;
+		box[3] = posY + 1F;
 	}
 
 	@SideOnly(Side.CLIENT)
@@ -248,7 +246,7 @@ public class MeterHorizontal extends Control {
 		GL11.glShadeModel(GL11.GL_SMOOTH);
 		GL11.glColor4f(1F, 1F, 1F, 1F);
 		GL11.glPushMatrix();
-		GL11.glTranslated(posX - length / 2.0D, 0.002D, posY - 0.5D);
+		GL11.glTranslated(posX - 2.5D, 0.002D, posY - 0.5D);
 		GL11.glRotatef(90F, 1F, 0F, 0F);
 		draw(1F, MathHelper.clamp_float(ratio(min, max, vars.get("value").getNumber()), 0F, 1F));
 		GL11.glPopMatrix();

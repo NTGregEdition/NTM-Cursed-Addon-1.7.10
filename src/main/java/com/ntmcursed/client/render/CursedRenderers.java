@@ -47,6 +47,7 @@ public final class CursedRenderers {
 
 		RenderingRegistry.registerEntityRenderingHandler(AbsorberShrapnelEntity.class, new AbsorberShrapnelRender());
 		RenderingRegistry.registerBlockHandler(new DiverterRender());
+		RenderingRegistry.registerBlockHandler(new ControlTorchRender());
 
 		CatalystBarRender catalysts = new CatalystBarRender();
 		for(Object item : Item.itemRegistry) if(item instanceof ItemCatalyst) MinecraftForgeClient.registerItemRenderer((Item) item, catalysts);

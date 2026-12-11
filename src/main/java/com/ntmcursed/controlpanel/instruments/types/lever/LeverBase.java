@@ -94,12 +94,13 @@ public abstract class LeverBase extends Control {
 		@Override
 		@Nullable
 		public Consumer<MessageContext> decode(LeafiaBuf buf) {
-			readHeader(buf);
+			final BlockPos targetPos = buf.readPos();
+			final int targetIdx = buf.readShort();
 			final float level = buf.readFloat();
 			return new Consumer<MessageContext>() {
 				@Override
 				public void accept(MessageContext ctx) {
-					Control instrument = resolveControl();
+					Control instrument = resolveControl(targetPos, targetIdx);
 					if (instrument instanceof LeverBase) {
 						((LeverBase) instrument).curLevel = level;
 					}

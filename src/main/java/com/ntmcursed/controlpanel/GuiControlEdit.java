@@ -88,6 +88,9 @@ public class GuiControlEdit extends GuiContainer {
 		super.initGui();
 		this.res = new ScaledResolution(this.mc, this.mc.displayWidth, this.mc.displayHeight);
 		this.subElementStack.clear();
+		if (this.container != null) {
+			this.container.setSlotsEnabled(false);
+		}
 
 		placement = new SubElementPlacement(this);
 		choice = new SubElementItemChoice(this);

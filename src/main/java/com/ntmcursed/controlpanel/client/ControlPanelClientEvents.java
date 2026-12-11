@@ -21,7 +21,7 @@ public class ControlPanelClientEvents {
 
 	@SubscribeEvent
 	public void onDrawBlockHighlight(DrawBlockHighlightEvent event) {
-		if (event.target == null || event.target.typeOfHit != MovingObjectType.BLOCK || event.player == null || event.player.worldObj == null) {
+		if (event.subID != 0 || event.target == null || event.target.typeOfHit != MovingObjectType.BLOCK || event.player == null || event.player.worldObj == null) {
 			return;
 		}
 		TileEntity te = event.player.worldObj.getTileEntity(event.target.blockX, event.target.blockY, event.target.blockZ);
@@ -34,7 +34,6 @@ public class ControlPanelClientEvents {
 
 		EntityPlayer player = event.player;
 		Vec3 eye = player.getPosition(event.partialTicks);
-		eye = Vec3.createVectorHelper(eye.xCoord, eye.yCoord + (player.getEyeHeight() - player.getDefaultEyeHeight()), eye.zCoord);
 		Control ctrl = panelTe.panel.getSelectedControl(eye, player.getLook(event.partialTicks));
 		if (ctrl == null) {
 			return;

@@ -59,13 +59,12 @@ public class NodeInput extends Node {
 
 	public NodeInput setOutputFromVars(Map<String, DataValue> vars) {
 		for (NodeConnection c : outputs) {
-			if (Objects.equals(c.name, "from index")) {
-				c.enumSelector = null;
-				continue;
-			}
 			DataValue val = vars.get(c.name);
 			if (val != null) {
 				c.setDefault(val);
+			}
+			if (Objects.equals(c.name, "from index")) {
+				c.enumSelector = null;
 			}
 		}
 		return this;

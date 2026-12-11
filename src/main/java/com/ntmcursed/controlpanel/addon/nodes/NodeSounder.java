@@ -112,7 +112,7 @@ public class NodeSounder extends NodeOutput {
 		float pitch = MathHelper.clamp_float(inputs.get(1).evaluate().getNumber(), 0.5F, 2.0F);
 		BlockPos pos = from.getControlPos();
 		world.playSoundEffect(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, snd.soundName, volume, pitch);
-		return false;
+		return true;
 	}
 
 	@Override

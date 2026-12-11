@@ -8,7 +8,6 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
@@ -24,11 +23,6 @@ public class LeverVertical extends LeverBase {
 	@Override
 	public float[] getSize() {
 		return new float[] { 1F, 2F, 1.25F };
-	}
-
-	@Override
-	public AxisAlignedBB getBoundingBox() {
-		return null;
 	}
 
 	@Override

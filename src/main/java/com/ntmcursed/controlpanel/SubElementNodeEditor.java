@@ -309,6 +309,9 @@ public class SubElementNodeEditor extends SubElement {
 				for (int i = 0; i < GuiControlEdit.EXTRA_HOOKS.size(); i++) {
 					GuiControlEdit.EXTRA_HOOKS.get(i).onNodeElementPressed(gui, pressed);
 				}
+				if (pressed instanceof NodeButton) {
+					return;
+				}
 			}
 			currentSystem.onClick(mouseX, mouseY);
 		}

@@ -168,8 +168,8 @@ public final class CursedItems {
 
 	// NTM already ran its autogen ore dictionary pass, so late material shapes are registered explicitly
 	private static void registerMaterialsAndOreDict() {
-		CursedOreDict.registerOres();
 		CursedOreDict.registerGroups();
+		CursedOreDict.registerOres();
 		CursedMats.init();
 		MAT_XANAXIUM = CursedMats.MAT_XANAXIUM;
 		CursedMats.registerLateOreDict();
