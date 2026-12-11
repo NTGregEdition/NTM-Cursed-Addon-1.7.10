@@ -1,0 +1,881 @@
+package com.ntmcursed.test;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.ntmcursed.test.HeadlessProcessRunner.ManagedProcess;
+import com.ntmcursed.test.ScreenshotVerifier.DiffResult;
+import com.ntmcursed.test.ipc.TestIpcBroker;
+import com.ntmcursed.test.ipc.TestIpcProtocol;
+import org.junit.After;
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runners.MethodSorters;
+
+import java.io.File;
+
+import static org.junit.Assert.*;
+
+/**
+ * End-to-end real dedicated-server + multi-client + integrated-SP headless OpenGL integration suite.
+ */
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+public class CursedIntegrationTestSuite {
+
+	private static HeadlessProcessRunner runner;
+	private static TestIpcBroker broker;
+
+	private static final String BOT1 = "client-1";
+	private static final String BOT2 = "client-2";
+	private static final String BOT1_USER = "TestBot1";
+	private static final String BOT2_USER = "TestBot2";
+
+	@BeforeClass
+	public static void setUpCluster() throws Exception {
+		runner = new HeadlessProcessRunner("cursed-suite");
+		broker = runner.getBroker();
+
+		runner.startDedicatedServer();
+		runner.startDedicatedClient(1, BOT1_USER);
+		runner.startDedicatedClient(2, BOT2_USER);
+
+		// Give server/clients a moment to stabilize world chunks and player joins
+		waitServerTicks(10);
+		waitClientTicks(BOT1, 10);
+		waitClientTicks(BOT2, 10);
+		waitClientFrames(BOT1, 5);
+		waitClientFrames(BOT2, 5);
+
+		JsonObject sPing = cmd("server", "ping");
+		assertTrue("Server ping failed", TestIpcProtocol.getBoolean(sPing, "ok", false));
+		JsonObject c1Ping = cmd(BOT1, "ping");
+		assertTrue("Bot1 not in world", TestIpcProtocol.getBoolean(c1Ping, "inWorld", false));
+		JsonObject c2Ping = cmd(BOT2, "ping");
+		assertTrue("Bot2 not in world", TestIpcProtocol.getBoolean(c2Ping, "inWorld", false));
+	}
+
+	@After
+	public void checkClusterAliveAfterTest() {
+		if (runner != null) {
+			runner.checkAllAlive();
+		}
+	}
+
+	@AfterClass
+	public static void tearDownCluster() {
+		AssertionError firstFailure = null;
+		try {
+			if (broker != null && broker.isParticipantConnected(BOT1)) {
+				assertZeroClientErrors(BOT1);
+			}
+		} catch (AssertionError e) {
+			firstFailure = e;
+		}
+		try {
+			if (broker != null && broker.isParticipantConnected(BOT2)) {
+				assertZeroClientErrors(BOT2);
+			}
+		} catch (AssertionError e) {
+			if (firstFailure == null) firstFailure = e;
+		}
+		try {
+			if (runner != null) {
+				runner.shutdownAllAndAssertClean();
+			}
+		} catch (AssertionError e) {
+			if (firstFailure == null) firstFailure = e;
+		} finally {
+			if (runner != null) {
+				runner.close();
+			}
+		}
+		if (firstFailure != null) {
+			throw firstFailure;
+		}
+	}
+
+	@Test
+	public void test01_BootstrapMixinsRegistryAndAssets() {
+		JsonObject reg = cmd("server", "getRegistries");
+		assertTrue("Mod ntmcursed not loaded", TestIpcProtocol.getBoolean(reg, "modLoaded", false));
+		assertTrue("Late mixin config not loaded", TestIpcProtocol.getBoolean(reg, "lateMixinLoaded", false));
+		assertTrue("Late mixin config not visited/applied", TestIpcProtocol.getBoolean(reg, "lateMixinVisited", false));
+		assertTrue("Expected >= 30 mixin target classes, got " + reg.get("lateMixinTargetCount"),
+				TestIpcProtocol.getInt(reg, "lateMixinTargetCount", 0) >= 30);
+
+		assertEquals("Expected all 17 CursedBlocks", 17, reg.getAsJsonArray("blocks").size());
+		assertEquals("Expected all 38 CursedItems", 38, reg.getAsJsonArray("items").size());
+		assertEquals("Expected all 14 NTM CursedFluids", 14, reg.getAsJsonArray("ntmFluids").size());
+		assertTrue("AbsorberShrapnelEntity not registered", TestIpcProtocol.getBoolean(reg, "absorberShrapnelRegistered", false));
+		assertTrue("Expected >= 25 registered controls", TestIpcProtocol.getInt(reg, "controlCount", 0) >= 25);
+		assertTrue("Expected > 20 IC10 instructions", TestIpcProtocol.getInt(reg, "ic10InstructionCount", 0) > 20);
+		assertTrue("Expected >= 2 controlpanel node loaders", TestIpcProtocol.getInt(reg, "nodeLoaderCount", 0) >= 2);
+
+		JsonObject c1Assets = cmd(BOT1, "checkClientAssets");
+		assertTrue("Expected ntmcursed block sprites > 0", TestIpcProtocol.getInt(c1Assets, "ntmcursedBlockSprites", 0) > 0);
+		assertTrue("Expected ntmcursed item sprites > 0", TestIpcProtocol.getInt(c1Assets, "ntmcursedItemSprites", 0) > 0);
+		assertEquals(0, TestIpcProtocol.getInt(c1Assets, "glError", -1));
+
+		JsonObject c2Assets = cmd(BOT2, "checkClientAssets");
+		assertEquals(0, TestIpcProtocol.getInt(c2Assets, "glError", -1));
+
+		assertZeroClientErrors(BOT1);
+		assertZeroClientErrors(BOT2);
+	}
+
+	@Test
+	public void test02_WorldPlacementAndOpenGLRendering() {
+		resetArena();
+
+		// Standing lit & unlit control torches + all 4 wall facings
+		placeTorch(-4, 5, -2, true, "UP");
+		placeTorch(-3, 5, -2, false, "UP");
+		placeTorch(-2, 5, -2, true, "NORTH");
+		placeTorch(-1, 5, -2, false, "SOUTH");
+		placeTorch(1, 5, -2, true, "EAST");
+		placeTorch(3, 5, -2, false, "WEST");
+
+		// Control panel on pedestal
+		JsonObject panelSpec = new JsonObject();
+		panelSpec.addProperty("x", 0);
+		panelSpec.addProperty("y", 5);
+		panelSpec.addProperty("z", 0);
+		panelSpec.addProperty("skinBlock", "minecraft:iron_block");
+		JsonArray ctrls = new JsonArray();
+		ctrls.add(controlSpec("leafia_sbbutton", -5.0, -5.0));
+		ctrls.add(controlSpec("knob_control", 2.0, 1.0));
+		panelSpec.add("controls", ctrls);
+		cmd("server", "placeControlPanel", panelSpec);
+
+		// DFC assembly (core, CEmitter, Pulser, Exchanger, Reinforced Absorber, Diverters, SPK cables)
+		JsonObject dfcArgs = new JsonObject();
+		dfcArgs.addProperty("cx", 10);
+		dfcArgs.addProperty("cy", 8);
+		dfcArgs.addProperty("cz", 0);
+		cmd("server", "placeDfcSetup", dfcArgs);
+
+		waitServerTicks(12);
+		waitClientTicks(BOT1, 8);
+
+		// Render control panel + control torches
+		setBotCamera(BOT1, BOT1_USER, 0.5, 7.2, 4.5, 0.0, 5.2, -1.0);
+		waitClientFrames(BOT1, 10);
+		JsonObject shotPanel = captureScreenshot(BOT1, "test02_panel_and_torches");
+		assertTrue("Panel render variance too low", TestIpcProtocol.getDouble(shotPanel, "luminanceVariance", 0) > 15.0);
+
+		// Toggle a standing torch off and back on, verifying rendered pixels change
+		sendControlEvent(1, 5, -2, "torch_set_state", varFloat("isOn", 0.0f));
+		waitServerTicks(4);
+		waitClientTicks(BOT1, 4);
+		waitClientFrames(BOT1, 6);
+		JsonObject shotPanelToggled = captureScreenshot(BOT1, "test02_panel_and_torches_toggled");
+		DiffResult torchDiff = ScreenshotVerifier.meanDiff(
+				new File(shotPanel.get("file").getAsString()),
+				new File(shotPanelToggled.get("file").getAsString()));
+		assertTrue("Toggling visible control torch should alter rendered pixels (meanDiff=" + torchDiff.meanRgbDiff + ")",
+				torchDiff.changedPixels > 0);
+
+		// Render DFC components + Diverters + SPK cables
+		setBotCamera(BOT1, BOT1_USER, 10.5, 9.5, 7.5, 10.5, 8.2, 0.5);
+		waitClientFrames(BOT1, 10);
+		JsonObject shotDfc = captureScreenshot(BOT1, "test02_dfc_cluster");
+		assertTrue("DFC render variance too low", TestIpcProtocol.getDouble(shotDfc, "luminanceVariance", 0) > 15.0);
+
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test03_ControlPanelHitboxesClickSoundAndAnimation() {
+		resetArena();
+
+		// Linked torch controlled by LargeSwitch on Panel B
+		placeTorch(2, 4, -3, false, "UP");
+
+		// Panel A at (0, 5, 0): LargeButton, LeverHorizontal, LeverVertical, KnobControl, MeterHorizontal, NixieDisplay, TextIndicator
+		JsonObject panelA = new JsonObject();
+		panelA.addProperty("x", 0);
+		panelA.addProperty("y", 5);
+		panelA.addProperty("z", 0);
+		panelA.addProperty("angleDeg", 0.0);
+		panelA.addProperty("height", 0.5);
+		JsonArray ctrlsA = new JsonArray();
+		ctrlsA.add(controlSpec("leafia_sbbutton", -5.0, -5.0));       // idx 0 (6x6 -> [-5..1, -5..1])
+		ctrlsA.add(controlSpec("leafia_lever_h", 2.0, -4.0));         // idx 1 (2x1 -> [2..4, -4..-3])
+		ctrlsA.add(controlSpec("leafia_lever_v", 2.0, -2.0));         // idx 2 (1x2 -> [2..3, -2..0])
+		ctrlsA.add(controlSpec("knob_control", 2.0, 1.0));            // idx 3 (2x2 -> [2..4, 1..3])
+		JsonObject meterCfg = controlSpec("leafia_meter_h", -5.0, 2.0); // idx 4 (5x1 -> [-5..0, 2..3])
+		JsonObject mVars = new JsonObject();
+		mVars.addProperty("value", 3.5);
+		meterCfg.add("vars", mVars);
+		ctrlsA.add(meterCfg);
+		ctrlsA.add(controlSpec("leafia_nixie", -5.0, 3.5));           // idx 5
+		ctrlsA.add(controlSpec("leafia_textindicator", -2.5, 3.3));   // idx 6
+		panelA.add("controls", ctrlsA);
+		cmd("server", "placeControlPanel", panelA);
+
+		// Panel B at (2, 5, 0): LargeSwitch wired to torch + redstone EAST output, Graph, Drawing
+		JsonObject panelB = new JsonObject();
+		panelB.addProperty("x", 2);
+		panelB.addProperty("y", 5);
+		panelB.addProperty("z", 0);
+		panelB.addProperty("angleDeg", 0.0);
+		panelB.addProperty("height", 0.5);
+		JsonArray ctrlsB = new JsonArray();
+		JsonObject sw = controlSpec("leafia_sbswitch", -5.0, -5.0);
+		JsonArray linksB = new JsonArray();
+		JsonObject lnk = new JsonObject();
+		lnk.addProperty("tag", "torch");
+		lnk.addProperty("x", 2);
+		lnk.addProperty("y", 4);
+		lnk.addProperty("z", -3);
+		linksB.add(lnk);
+		sw.add("links", linksB);
+		sw.addProperty("broadcastEvent", "torch_set_state");
+		sw.addProperty("broadcastSourceVar", "position");
+		sw.addProperty("broadcastTargetVar", "isOn");
+		sw.addProperty("broadcastDivideBy100", true);
+		sw.addProperty("redstoneOutFace", "EAST");
+		sw.addProperty("redstoneSourceVar", "position");
+		sw.addProperty("redstoneStrength", 0.15); // 100 * 0.15 = 15
+		ctrlsB.add(sw);                                               // idx 0
+		ctrlsB.add(controlSpec("leafia_graph", 1.5, -4.5));           // idx 1
+		ctrlsB.add(controlSpec("leafia_drawing_box", 2.0, 2.0));      // idx 2
+		panelB.add("controls", ctrlsB);
+		cmd("server", "placeControlPanel", panelB);
+
+		waitServerTicks(8);
+		waitClientTicks(BOT1, 8);
+
+		// Use empty slot 1 on Bot1 (not screwdriver)
+		selectHotbarSlot(BOT1, 1);
+
+		// Aim directly at LargeButton (Panel A idx 0) and verify hitbox selection + render highlight
+		teleportPlayer(BOT1_USER, 0.25, 6.2, 1.4, 180.0, 45.0);
+		JsonObject aimBtn = aimAtControl(BOT1, 0, 5, 0, 0, 0.25, 6.9, 1.4);
+		assertEquals("LargeButton hitbox should be selected by look ray", 0, TestIpcProtocol.getInt(aimBtn, "selectedControlIndex", -1));
+		assertEquals("leafia_sbbutton", TestIpcProtocol.getString(aimBtn, "selectedControlName", ""));
+		waitClientFrames(BOT1, 6);
+		captureScreenshot(BOT1, "test03_large_button_highlight");
+
+		// Click LargeButton -> verify server state toggles isPushed=1 & isLit=1
+		cmd(BOT1, "rightClickTarget", coordsObj(0, 5, 0));
+		waitServerTicks(5);
+		waitClientTicks(BOT1, 5);
+		JsonObject afterBtn = inspectPanel(0, 5, 0);
+		JsonObject btnVars = afterBtn.getAsJsonArray("controls").get(0).getAsJsonObject().getAsJsonObject("vars");
+		assertEquals(1.0, btnVars.get("isPushed").getAsDouble(), 0.01);
+		assertEquals(1.0, btnVars.get("isLit").getAsDouble(), 0.01);
+
+		// Aim & click LeverHorizontal (idx 1) and KnobControl (idx 3)
+		JsonObject aimLever = aimAtControl(BOT1, 0, 5, 0, 1, 0.8, 6.8, 1.3);
+		assertEquals("LeverHorizontal hitbox should be selected", 1, TestIpcProtocol.getInt(aimLever, "selectedControlIndex", -1));
+		cmd(BOT1, "rightClickTarget", coordsObj(0, 5, 0));
+		waitServerTicks(4);
+
+		JsonObject aimKnob = aimAtControl(BOT1, 0, 5, 0, 3, 0.8, 6.8, 1.4);
+		assertEquals("KnobControl hitbox should be selected", 3, TestIpcProtocol.getInt(aimKnob, "selectedControlIndex", -1));
+		cmd(BOT1, "rightClickTarget", coordsObj(0, 5, 0));
+		waitServerTicks(4);
+
+		JsonObject afterKnob = inspectPanel(0, 5, 0);
+		double leverPos = afterKnob.getAsJsonArray("controls").get(1).getAsJsonObject().getAsJsonObject("vars").get("position").getAsDouble();
+		double knobVal = afterKnob.getAsJsonArray("controls").get(3).getAsJsonObject().getAsJsonObject("vars").get("value").getAsDouble();
+		assertEquals("LeverHorizontal should increment from 50 to 60", 60.0, leverPos, 0.01);
+		assertEquals("KnobControl should increment from 0 to 1", 1.0, knobVal, 0.01);
+
+		// Aim at LargeSwitch on Panel B (2, 5, 0 idx 0), capture before, right-click, verify animation + linked torch + redstone + visual pixel delta
+		teleportPlayer(BOT1_USER, 2.25, 6.0, 1.4, 180.0, 45.0);
+		JsonObject aimSw = aimAtControl(BOT1, 2, 5, 0, 0, 2.25, 6.8, 1.4);
+		assertEquals("LargeSwitch hitbox should be selected", 0, TestIpcProtocol.getInt(aimSw, "selectedControlIndex", -1));
+		waitClientFrames(BOT1, 8);
+		JsonObject swBeforeShot = captureScreenshot(BOT1, "test03_switch_before");
+
+		cmd(BOT1, "rightClickTarget", coordsObj(2, 5, 0));
+		waitServerTicks(10);
+		waitClientTicks(BOT1, 8);
+		waitClientFrames(BOT1, 10);
+
+		JsonObject swPanelServer = inspectPanel(2, 5, 0);
+		double swPos = swPanelServer.getAsJsonArray("controls").get(0).getAsJsonObject().getAsJsonObject("vars").get("position").getAsDouble();
+		assertEquals("LargeSwitch should toggle position to 100", 100.0, swPos, 0.01);
+		assertEquals("Panel B should emit strong redstone 15 on EAST", 15,
+				swPanelServer.getAsJsonArray("strongRedstone").get(net.minecraftforge.common.util.ForgeDirection.EAST.ordinal()).getAsInt());
+
+		JsonObject linkedTorch = inspectTile(2, 4, -3);
+		assertTrue("Linked ControlTorch should turn ON when switch toggles", TestIpcProtocol.getBoolean(linkedTorch, "torchOn", false));
+
+		JsonObject swAfterShot = captureScreenshot(BOT1, "test03_switch_after");
+		DiffResult swDiff = ScreenshotVerifier.meanDiff(
+				new File(swBeforeShot.get("file").getAsString()),
+				new File(swAfterShot.get("file").getAsString()));
+		assertTrue("LargeSwitch toggle animation must change rendered pixels (changedPixels=" + swDiff.changedPixels + ")",
+				swDiff.changedPixels > 0);
+
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test04_GuiControlEditHiddenSlotsSubmenusAndInput() {
+		resetArena();
+
+		// Panel with a LargeButton + attached NodeIC10
+		JsonObject panel = new JsonObject();
+		panel.addProperty("x", 0);
+		panel.addProperty("y", 5);
+		panel.addProperty("z", 0);
+		JsonArray ctrls = new JsonArray();
+		JsonObject btn = controlSpec("leafia_sbbutton", -5.0, -5.0);
+		btn.addProperty("attachIC10", true);
+		ctrls.add(btn);
+		panel.add("controls", ctrls);
+		cmd("server", "placeControlPanel", panel);
+
+		// Give Bot1 screwdriver in slot 0 and position looking at panel
+		giveItem(BOT1_USER, "hbm:screwdriver", 1, 0, 0);
+		teleportPlayer(BOT1_USER, 0.5, 5.2, 2.0, 180.0, 25.0);
+		waitServerTicks(6);
+		waitClientTicks(BOT1, 6);
+		setBotCamera(BOT1, BOT1_USER, 0.5, 6.7, 2.0, 0.5, 5.25, 0.5);
+		selectHotbarSlot(BOT1, 0);
+
+		// Right-click with screwdriver -> opens GuiControlEdit
+		cmd(BOT1, "rightClickTarget", coordsObj(0, 5, 0));
+		waitClientTicks(BOT1, 6);
+		waitClientFrames(BOT1, 4);
+
+		// 1. Placement submenu: slots MUST be disabled at (-10000, -10000)
+		JsonObject gPlacement = cmd(BOT1, "guiInspect");
+		assertEquals("SubElementPlacement", TestIpcProtocol.getString(gPlacement, "subElementClass", ""));
+		assertTrue("Inventory slots must be hidden at -10000 in Placement", TestIpcProtocol.getBoolean(gPlacement, "allDisabledAtMinus10000", false));
+		assertEquals(36, TestIpcProtocol.getInt(gPlacement, "invHiddenCount", -1));
+		assertFalse(TestIpcProtocol.getBoolean(gPlacement, "inputSlotEnabled", true));
+
+		// 2. Verify hidden slots across choice, itemConfig, nodeEditor, eventEditor, panelResize, variables
+		String[] hiddenSubs = new String[] { "choice", "itemConfig", "eventEditor", "nodeEditor", "panelResize", "variables" };
+		for (String sub : hiddenSubs) {
+			JsonObject st = pushGuiSub(sub);
+			waitClientFrames(BOT1, 2);
+			assertEquals("Expected 36 hidden inv slots in " + sub, 36, TestIpcProtocol.getInt(st, "invHiddenCount", -1));
+			assertTrue("Slots must stay at (-10000,-10000) in " + sub, TestIpcProtocol.getBoolean(st, "allDisabledAtMinus10000", false));
+			assertFalse("Input slot must stay disabled in " + sub, TestIpcProtocol.getBoolean(st, "inputSlotEnabled", true));
+			cmd(BOT1, "guiPopSubElement");
+		}
+
+		// 3. Linker submenu: slots MUST become visible and enabled
+		JsonObject gLinker = pushGuiSub("linker");
+		waitClientFrames(BOT1, 2);
+		assertEquals("SubElementLinker", TestIpcProtocol.getString(gLinker, "subElementClass", ""));
+		assertTrue("Input slot must be enabled in SubElementLinker", TestIpcProtocol.getBoolean(gLinker, "inputSlotEnabled", false));
+		assertEquals("All 36 inventory slots must be visible in SubElementLinker", 36, TestIpcProtocol.getInt(gLinker, "invVisibleCount", -1));
+		cmd(BOT1, "guiPopSubElement");
+
+		// 4. Click "Variables" button via HeadlessBridge -> click "Number" -> click "+" to create global var "name"=0
+		clickGuiButton("Variables");
+		waitClientTicks(BOT1, 2);
+		waitClientFrames(BOT1, 2);
+		JsonObject gVars = cmd(BOT1, "guiInspect");
+		assertEquals("SubElementVariables", TestIpcProtocol.getString(gVars, "subElementClass", ""));
+
+		clickGuiButton("Number");
+		waitClientTicks(BOT1, 2);
+		waitClientFrames(BOT1, 2);
+		clickGuiButton("+");
+		waitClientTicks(BOT1, 2);
+		waitClientFrames(BOT1, 2);
+
+		JsonObject afterVar = cmd(BOT1, "guiInspect");
+		assertTrue("Global var 'name' should be added via GUI clicks",
+				afterVar.getAsJsonObject("globalVars").has("name"));
+		clickGuiButton("Back");
+		waitClientTicks(BOT1, 2);
+
+		// 5. Open SubElementIC10Editor and inject real mouse click + keyboard typing via HeadlessBridge
+		JsonObject icArgs = new JsonObject();
+		JsonArray icLines = new JsonArray();
+		icLines.add(new com.google.gson.JsonPrimitive("define X 42"));
+		icLines.add(new com.google.gson.JsonPrimitive("move r0 X"));
+		icArgs.add("lines", icLines);
+		cmd(BOT1, "guiOpenIC10AndType", icArgs);
+		waitClientTicks(BOT1, 4);
+		waitClientFrames(BOT1, 3);
+
+		JsonObject gIc10 = cmd(BOT1, "guiInspect");
+		assertEquals("SubElementIC10Editor", TestIpcProtocol.getString(gIc10, "subElementClass", ""));
+		JsonArray typedLines = gIc10.getAsJsonArray("ic10EditorLines");
+		assertNotNull("Expected ic10EditorLines", typedLines);
+		String joined = typedLines.toString();
+		assertTrue("IC10 editor should contain 'define X 42', got " + joined, joined.contains("define X 42"));
+		assertTrue("IC10 editor should contain 'move r0 X', got " + joined, joined.contains("move r0 X"));
+		captureScreenshot(BOT1, "test04_ic10_editor_gui");
+
+		// Pop back to placement, then close GUI via Esc -> triggers NBTControlPacket("full_set") to Server
+		clickGuiButton("Back");
+		waitClientTicks(BOT1, 2);
+		JsonObject closeArgs = new JsonObject();
+		closeArgs.addProperty("useEsc", true);
+		cmd(BOT1, "guiClose", closeArgs);
+		waitClientTicks(BOT1, 6);
+		waitServerTicks(10);
+
+		// Verify Server persisted the global variable edit sent over NBTControlPacket
+		JsonObject srvPanel = inspectPanel(0, 5, 0);
+		assertTrue("Server ControlPanel must persist 'name' variable after GuiControlEdit closes",
+				srvPanel.getAsJsonObject("globalVars").has("name"));
+		captureScreenshot(BOT1, "test04_after_gui_close");
+
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test05_MultiClientReplicationAndMachineControl() {
+		resetArena();
+
+		// Place mixed-in HBM machines on Server
+		JsonObject barrel = placeMachine("barrel", 2, 4, -3);
+		assertTrue(TestIpcProtocol.getBoolean(barrel, "isControllable", false));
+
+		JsonObject battery = placeMachine("battery_socket", -4, 4, -4);
+		assertTrue(TestIpcProtocol.getBoolean(battery, "isControllable", false));
+		int batX = TestIpcProtocol.getInt(battery, "coreX", -4);
+		int batY = TestIpcProtocol.getInt(battery, "coreY", 4);
+		int batZ = TestIpcProtocol.getInt(battery, "coreZ", -4);
+
+		JsonObject pump = placeMachine("fluid_pump", 5, 4, -3);
+		assertTrue(TestIpcProtocol.getBoolean(pump, "isControllable", false));
+
+		JsonObject door = placeMachine("sliding_seal_door", 7, 4, -4);
+		assertTrue(TestIpcProtocol.getBoolean(door, "isControllable", false));
+		int doorX = TestIpcProtocol.getInt(door, "coreX", 7);
+		int doorY = TestIpcProtocol.getInt(door, "coreY", 4);
+		int doorZ = TestIpcProtocol.getInt(door, "coreZ", -4);
+
+		JsonObject siren = placeMachine("siren", 0, 4, -3);
+		assertTrue(TestIpcProtocol.getBoolean(siren, "isControllable", false));
+
+		// Shared panel linked to Siren via LargeSwitch + linked to machines
+		JsonObject panel = new JsonObject();
+		panel.addProperty("x", 0);
+		panel.addProperty("y", 5);
+		panel.addProperty("z", 0);
+		panel.addProperty("angleDeg", 0.0);
+		panel.addProperty("height", 0.5);
+		JsonArray ctrls = new JsonArray();
+		JsonObject sw = controlSpec("leafia_sbswitch", -5.0, -5.0);
+		JsonArray links = new JsonArray();
+		JsonObject lnk = new JsonObject();
+		lnk.addProperty("tag", "siren");
+		lnk.addProperty("x", 0);
+		lnk.addProperty("y", 4);
+		lnk.addProperty("z", -3);
+		links.add(lnk);
+		sw.add("links", links);
+		sw.addProperty("broadcastEvent", "siren_set_state");
+		sw.addProperty("broadcastSourceVar", "position");
+		sw.addProperty("broadcastTargetVar", "isOn");
+		sw.addProperty("broadcastDivideBy100", true);
+		ctrls.add(sw);
+		panel.add("controls", ctrls);
+		cmd("server", "placeControlPanel", panel);
+
+		waitServerTicks(8);
+		waitClientTicks(BOT1, 8);
+		waitClientTicks(BOT2, 8);
+
+		// Position Bot2 watching the shared panel + siren + door, capture baseline
+		teleportPlayer(BOT2_USER, 2.5, 5.5, 3.5, 180.0, 20.0);
+		setBotCamera(BOT2, BOT2_USER, 2.5, 7.1, 3.5, 1.0, 4.8, -1.5);
+		waitClientFrames(BOT2, 8);
+		captureScreenshot(BOT2, "test05_bot2_before");
+
+		// Position Bot1 with empty hand aiming at LargeSwitch on shared panel
+		selectHotbarSlot(BOT1, 1);
+		teleportPlayer(BOT1_USER, 0.25, 6.0, 1.4, 180.0, 45.0);
+		JsonObject aim = aimAtControl(BOT1, 0, 5, 0, 0, 0.25, 6.8, 1.4);
+		assertEquals(0, TestIpcProtocol.getInt(aim, "selectedControlIndex", -1));
+		cmd(BOT1, "rightClickTarget", coordsObj(0, 5, 0));
+
+		// Also dispatch control events to the remaining mixed-in HBM machines
+		sendControlEvent(2, 4, -3, "setIOMode", varFloat("mode", 2.0f));
+		sendControlEvent(batX, batY, batZ, "setIOMode", varFloat("mode", 1.0f));
+		sendControlEvent(5, 4, -3, "set_pump_buffer", varFloat("size", 420.0f));
+		sendControlEvent(doorX, doorY, doorZ, "door_toggle", varFloat("passcode", 0.0f));
+
+		waitServerTicks(12);
+		waitClientTicks(BOT1, 10);
+		waitClientTicks(BOT2, 10);
+		waitClientFrames(BOT2, 8);
+
+		// Assert mixed-in server states mutated
+		assertEquals(2, TestIpcProtocol.getInt(inspectTile(2, 4, -3), "barrelMode", -1));
+		assertEquals(1, TestIpcProtocol.getInt(inspectTile(batX, batY, batZ), "batteryRedLow", -1));
+		assertEquals(420, TestIpcProtocol.getInt(inspectTile(5, 4, -3), "pumpBufferSize", -1));
+		assertNotEquals("Office door should leave closed state (0) after door_toggle",
+				0, TestIpcProtocol.getInt(inspectTile(doorX, doorY, doorZ), "doorState", 0));
+		assertTrue("Siren ntmcursed$ctrlActive must become true",
+				TestIpcProtocol.getBoolean(inspectTile(0, 4, -3), "sirenCtrlActive", false));
+
+		// Assert Bot2 received replicated panel state from Bot1's click and renders without errors
+		JsonObject bot2Panel = cmd(BOT2, "inspectClientControlPanel", coordsObj(0, 5, 0));
+		double bot2SwPos = bot2Panel.getAsJsonArray("controls").get(0).getAsJsonObject().getAsJsonObject("vars").get("position").getAsDouble();
+		assertEquals("Bot2 must observe replicated LargeSwitch position=100 from Bot1", 100.0, bot2SwPos, 0.01);
+
+		captureScreenshot(BOT2, "test05_bot2_after");
+		assertZeroClientErrors(BOT1);
+		assertZeroClientErrors(BOT2);
+	}
+
+	@Test
+	public void test06_RecipesAndNeiIntegration() {
+		JsonObject srvRecipes = cmd("server", "verifyRecipes");
+		assertTrue("Server recipe verification failed", TestIpcProtocol.getBoolean(srvRecipes, "verified", false));
+		assertTrue("Expected >= 20 DfcRecipes", TestIpcProtocol.getInt(srvRecipes, "dfcRecipeCount", 0) >= 20);
+
+		JsonObject nei = cmd(BOT1, "checkNeiRecipeHandler");
+		assertEquals("ntmDfcCrate", TestIpcProtocol.getString(nei, "overlayIdentifier", ""));
+		assertTrue("Expected >= 20 NEI DfcCrate recipes", TestIpcProtocol.getInt(nei, "numRecipes", 0) >= 20);
+		assertEquals(0, TestIpcProtocol.getInt(nei, "glError", -1));
+
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test07_DfcControlTorchCommandsAndPostFxShaders() {
+		resetArena();
+
+		// DFC simulation + beam propagation
+		JsonObject dfcArgs = new JsonObject();
+		dfcArgs.addProperty("cx", 0);
+		dfcArgs.addProperty("cy", 8);
+		dfcArgs.addProperty("cz", 0);
+		cmd("server", "placeDfcSetup", dfcArgs);
+		waitServerTicks(30);
+
+		JsonObject dfc = cmd("server", "inspectDfc", dfcArgs);
+		assertTrue("DFC core should report hasCore=true", TestIpcProtocol.getBoolean(dfc, "hasCore", false));
+		assertTrue("DFC ticks should advance > 0", TestIpcProtocol.getInt(dfc, "ticks", 0) > 0);
+		assertTrue("TileCEmitter beam must be active", TestIpcProtocol.getBoolean(dfc, "cemBeamActive", false));
+		assertTrue("TilePulser must hit core", TestIpcProtocol.getBoolean(dfc, "pulBeamHitCore", false));
+		assertTrue("TileExchanger must hit core", TestIpcProtocol.getBoolean(dfc, "exBeamHitCore", false));
+		assertTrue("DFC absorberCount >= 1", TestIpcProtocol.getInt(dfc, "absorberCount", 0) >= 1);
+		assertTrue("DFC core must accumulate containedEnergy > 0", TestIpcProtocol.getDouble(dfc, "containedEnergy", 0) > 0.0);
+
+		// ControlTorch event & redstone power propagation
+		placeTorch(-4, 5, -4, false, "UP");
+		waitServerTicks(3);
+		assertFalse(TestIpcProtocol.getBoolean(inspectTile(-4, 5, -4), "torchOn", true));
+		sendControlEvent(-4, 5, -4, "torch_set_state", varFloat("isOn", 1.0f));
+		waitServerTicks(4);
+		assertTrue(TestIpcProtocol.getBoolean(inspectTile(-4, 5, -4), "torchOn", false));
+		JsonObject rsNeighbor = cmd("server", "inspectRedstone", coordsObj(-3, 5, -4));
+		assertTrue("Lit ControlTorch must power adjacent block", TestIpcProtocol.getBoolean(rsNeighbor, "indirectPowered", false));
+
+		// Position Bot1 overlooking DFC cluster so bloom + circular blur shaders visibly post-process the scene
+		teleportPlayer(BOT1_USER, 0.5, 8.5, 7.5, 180.0, 10.0);
+		waitServerTicks(4);
+		waitClientTicks(BOT1, 4);
+		setBotCamera(BOT1, BOT1_USER, 0.5, 10.0, 7.5, 0.5, 8.5, 0.5);
+
+		// Check if /hbmleaf command is registered (execute if present, otherwise drive via FxSender.shake)
+		JsonObject reg = cmd("server", "getRegistries");
+		boolean serverHbmLeaf = TestIpcProtocol.getBoolean(reg, "serverHasHbmLeafCommand", false);
+		JsonObject clientCmdCheck = cmd(BOT1, "executeClientCommand", cmdArg("command", "/hbmleaf eases"));
+		boolean clientHbmLeaf = TestIpcProtocol.getBoolean(clientCmdCheck, "hasHbmLeafClientCommand", false);
+
+		if (serverHbmLeaf) {
+			cmd("server", "executeCommand", cmdArg("command", "/hbmleaf eases"));
+			cmd("server", "executeCommand", cmdArg("command", "/hbmleaf shake type=smooth preset=RUPTURE duration=3.0 bloom=3.5 blur=6.0 range=250"));
+		} else if (clientHbmLeaf) {
+			cmd(BOT1, "executeClientCommand", cmdArg("command", "/hbmleaf shake type=smooth preset=RUPTURE duration=3.0 bloom=3.5 blur=6.0 range=250"));
+		}
+
+		// Explicitly send FxPacket shake with bloom + circular blur so PostFx shaders always run regardless of command port state
+		JsonObject fxArgs = new JsonObject();
+		fxArgs.addProperty("x", 0.5);
+		fxArgs.addProperty("y", 9.0);
+		fxArgs.addProperty("z", 0.5);
+		fxArgs.addProperty("range", 256.0);
+		cmd("server", "triggerShakeFx", fxArgs);
+
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 4);
+		waitClientFrames(BOT1, 4);
+
+		JsonObject postFx = cmd(BOT1, "inspectPostFxAndShaders");
+		assertFalse("PostFx shader compilation/link failed", TestIpcProtocol.getBoolean(postFx, "failed", true));
+		assertTrue("bloomProgram GL id must be > 0", TestIpcProtocol.getInt(postFx, "bloomProgram", 0) > 0);
+		assertTrue("blurProgram GL id must be > 0", TestIpcProtocol.getInt(postFx, "blurProgram", 0) > 0);
+		assertTrue("Shakecam must be active after FxPacket", TestIpcProtocol.getBoolean(postFx, "shakeActive", false));
+		assertEquals("PostFx render produced GL error", 0, TestIpcProtocol.getInt(postFx, "glError", -1));
+
+		captureScreenshot(BOT1, "test07_postfx_bloom_blur");
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test08_IntegratedServerSingleplayerSmoke() throws Exception {
+		ManagedProcess sp = runner.startIntegratedClient("TestSP");
+		assertNotNull(sp);
+		try {
+			cmd("integrated", "launchIntegratedWorld", new JsonObject());
+			cmd("integrated", "waitForIntegratedInWorld", new JsonObject(), 90_000L);
+			waitClientTicks("integrated", 10);
+			waitClientFrames("integrated", 6);
+
+			JsonObject srvPing = cmd("integrated", "server:ping");
+			assertTrue("Integrated server ping failed", TestIpcProtocol.getBoolean(srvPing, "ok", false));
+
+			JsonObject torchArgs = new JsonObject();
+			torchArgs.addProperty("x", 0);
+			torchArgs.addProperty("y", 5);
+			torchArgs.addProperty("z", -2);
+			torchArgs.addProperty("on", true);
+			torchArgs.addProperty("facing", "UP");
+			cmd("integrated", "server:placeControlTorch", torchArgs);
+
+			JsonObject panelArgs = new JsonObject();
+			panelArgs.addProperty("x", 0);
+			panelArgs.addProperty("y", 5);
+			panelArgs.addProperty("z", 0);
+			JsonArray ctrls = new JsonArray();
+			ctrls.add(controlSpec("leafia_sbbutton", -5.0, -5.0));
+			panelArgs.add("controls", ctrls);
+			cmd("integrated", "server:placeControlPanel", panelArgs);
+
+			JsonObject tpArgs = new JsonObject();
+			tpArgs.addProperty("username", "TestSP");
+			tpArgs.addProperty("x", 0.5);
+			tpArgs.addProperty("y", 5.5);
+			tpArgs.addProperty("z", 3.5);
+			tpArgs.addProperty("yaw", 180.0);
+			tpArgs.addProperty("pitch", 20.0);
+			cmd("integrated", "server:teleportPlayer", tpArgs);
+			cmd("integrated", "server:waitTicks", ticksObj(8));
+			waitClientTicks("integrated", 8);
+
+			setBotCamera("integrated", "TestSP", 0.5, 7.1, 3.5, 0.5, 5.2, -0.5);
+			waitClientFrames("integrated", 10);
+			captureScreenshot("integrated", "test08_integrated_sp");
+
+			assertZeroClientErrors("integrated");
+			int exit = runner.stopParticipantGracefully("integrated", HeadlessProcessRunner.SHUTDOWN_TIMEOUT_MS);
+			assertEquals("Integrated client exited non-zero", 0, exit);
+		} finally {
+			if (sp.process.isAlive()) {
+				sp.process.destroyForcibly();
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------------
+	// Helpers
+	// ---------------------------------------------------------------------
+
+	private static JsonObject cmd(String participant, String command) {
+		return broker.sendCommand(participant, command, new JsonObject());
+	}
+
+	private static JsonObject cmd(String participant, String command, JsonObject args) {
+		return broker.sendCommand(participant, command, args);
+	}
+
+	private static JsonObject cmd(String participant, String command, JsonObject args, long timeoutMs) {
+		return broker.sendCommand(participant, command, args, timeoutMs);
+	}
+
+	private static void waitServerTicks(int ticks) {
+		cmd("server", "waitTicks", ticksObj(ticks));
+	}
+
+	private static void waitClientTicks(String bot, int ticks) {
+		cmd(bot, "waitTicks", ticksObj(ticks));
+	}
+
+	private static void waitClientFrames(String bot, int frames) {
+		JsonObject o = new JsonObject();
+		o.addProperty("frames", frames);
+		cmd(bot, "waitFrames", o);
+	}
+
+	private static JsonObject ticksObj(int ticks) {
+		JsonObject o = new JsonObject();
+		o.addProperty("ticks", ticks);
+		return o;
+	}
+
+	private static JsonObject coordsObj(int x, int y, int z) {
+		JsonObject o = new JsonObject();
+		o.addProperty("x", x);
+		o.addProperty("y", y);
+		o.addProperty("z", z);
+		return o;
+	}
+
+	private static JsonObject cmdArg(String key, String value) {
+		JsonObject o = new JsonObject();
+		o.addProperty(key, value);
+		return o;
+	}
+
+	private static JsonObject varFloat(String name, float value) {
+		JsonObject o = new JsonObject();
+		o.addProperty(name, value);
+		return o;
+	}
+
+	private static JsonObject controlSpec(String registryName, double posX, double posY) {
+		JsonObject o = new JsonObject();
+		o.addProperty("registryName", registryName);
+		o.addProperty("posX", posX);
+		o.addProperty("posY", posY);
+		return o;
+	}
+
+	private static void resetArena() {
+		cmd("server", "resetArena", new JsonObject());
+	}
+
+	private static void placeTorch(int x, int y, int z, boolean on, String facing) {
+		JsonObject o = coordsObj(x, y, z);
+		o.addProperty("on", on);
+		o.addProperty("facing", facing);
+		cmd("server", "placeControlTorch", o);
+	}
+
+	private static JsonObject placeMachine(String type, int x, int y, int z) {
+		JsonObject o = coordsObj(x, y, z);
+		o.addProperty("type", type);
+		o.addProperty("username", BOT1_USER);
+		return cmd("server", "placeControllableMachine", o);
+	}
+
+	private static JsonObject inspectTile(int x, int y, int z) {
+		return cmd("server", "inspectTileEntity", coordsObj(x, y, z));
+	}
+
+	private static JsonObject inspectPanel(int x, int y, int z) {
+		return cmd("server", "inspectControlPanel", coordsObj(x, y, z));
+	}
+
+	private static void sendControlEvent(int tx, int ty, int tz, String event, JsonObject vars) {
+		JsonObject o = new JsonObject();
+		o.addProperty("targetX", tx);
+		o.addProperty("targetY", ty);
+		o.addProperty("targetZ", tz);
+		o.addProperty("event", event);
+		if (vars != null) {
+			o.add("vars", vars);
+		}
+		cmd("server", "sendControlEvent", o);
+	}
+
+	private static void teleportPlayer(String username, double x, double y, double z, double yaw, double pitch) {
+		JsonObject o = new JsonObject();
+		o.addProperty("username", username);
+		o.addProperty("x", x);
+		o.addProperty("y", y);
+		o.addProperty("z", z);
+		o.addProperty("yaw", yaw);
+		o.addProperty("pitch", pitch);
+		cmd("server", "teleportPlayer", o);
+		waitServerTicks(2);
+		if (BOT1_USER.equals(username)) {
+			waitClientTicks(BOT1, 4);
+		} else if (BOT2_USER.equals(username)) {
+			waitClientTicks(BOT2, 4);
+		}
+	}
+
+	private static void giveItem(String username, String item, int count, int meta, int slot) {
+		JsonObject o = new JsonObject();
+		o.addProperty("username", username);
+		o.addProperty("item", item);
+		o.addProperty("count", count);
+		o.addProperty("meta", meta);
+		o.addProperty("slot", slot);
+		cmd("server", "giveItem", o);
+	}
+
+	private static void selectHotbarSlot(String bot, int slot) {
+		JsonObject o = new JsonObject();
+		o.addProperty("slot", slot);
+		cmd(bot, "selectHotbarSlot", o);
+	}
+
+	private static void setBotCamera(String bot, String username, double eyeX, double eyeY, double eyeZ,
+			double targetX, double targetY, double targetZ) {
+		JsonObject cam = new JsonObject();
+		cam.addProperty("eyeX", eyeX);
+		cam.addProperty("eyeY", eyeY);
+		cam.addProperty("eyeZ", eyeZ);
+		cam.addProperty("targetX", targetX);
+		cam.addProperty("targetY", targetY);
+		cam.addProperty("targetZ", targetZ);
+		JsonObject camOut = cmd(bot, "setCamera", cam);
+		double yaw = TestIpcProtocol.getDouble(camOut, "yaw", 0.0);
+		double pitch = TestIpcProtocol.getDouble(camOut, "pitch", 0.0);
+		if ("integrated".equals(bot)) {
+			JsonObject tp = new JsonObject();
+			tp.addProperty("username", username);
+			tp.addProperty("x", eyeX);
+			tp.addProperty("y", eyeY - 1.62D);
+			tp.addProperty("z", eyeZ);
+			tp.addProperty("yaw", yaw);
+			tp.addProperty("pitch", pitch);
+			cmd("integrated", "server:teleportPlayer", tp);
+			cmd("integrated", "server:waitTicks", ticksObj(3));
+			waitClientTicks("integrated", 5);
+		} else {
+			teleportPlayer(username, eyeX, eyeY - 1.62D, eyeZ, yaw, pitch);
+			waitServerTicks(3);
+			waitClientTicks(bot, 5);
+		}
+		cmd(bot, "setCamera", cam);
+	}
+
+	private static JsonObject aimAtControl(String bot, int x, int y, int z, int idx, double eyeX, double eyeY, double eyeZ) {
+		JsonObject o = coordsObj(x, y, z);
+		o.addProperty("controlIndex", idx);
+		o.addProperty("eyeX", eyeX);
+		o.addProperty("eyeY", eyeY);
+		o.addProperty("eyeZ", eyeZ);
+		return cmd(bot, "aimAtControl", o);
+	}
+
+	private static JsonObject captureScreenshot(String bot, String name) {
+		JsonObject o = new JsonObject();
+		o.addProperty("name", name);
+		return cmd(bot, "captureScreenshot", o);
+	}
+
+	private static JsonObject pushGuiSub(String subElement) {
+		JsonObject o = new JsonObject();
+		o.addProperty("subElement", subElement);
+		return cmd(BOT1, "guiPushSubElement", o);
+	}
+
+	private static void clickGuiButton(String label) {
+		JsonObject o = new JsonObject();
+		o.addProperty("label", label);
+		cmd(BOT1, "guiClickNamedButton", o);
+	}
+
+	private static void assertZeroClientErrors(String bot) {
+		JsonObject errs = cmd(bot, "getErrors", new JsonObject());
+		int count = TestIpcProtocol.getInt(errs, "errorCount", -1);
+		int glErr = TestIpcProtocol.getInt(errs, "glError", -1);
+		if (count != 0 || glErr != 0) {
+			StringBuilder msg = new StringBuilder();
+			msg.append("Client '").append(bot).append("' recorded errors (count=").append(count)
+					.append(", glError=0x").append(Integer.toHexString(glErr)).append("):\n");
+			JsonArray arr = errs.getAsJsonArray("errors");
+			if (arr != null) {
+				for (JsonElement e : arr) {
+					msg.append("  ").append(e.getAsString()).append('\n');
+				}
+			}
+			fail(msg.toString());
+		}
+	}
+}

@@ -32,7 +32,10 @@ public class LeafiaCustomPacket extends RecordablePacket {
 		CCP_TEXT_INDICATOR(new com.ntmcursed.controlpanel.instruments.types.textindicator.TextIndicator.CCPTextIndicatorSyncPacket()),
 		CCP_METER_VERTICAL(new com.ntmcursed.controlpanel.instruments.types.meters.vertical.MeterVertical.CCPMeterVerticalSyncPacket()),
 		CCP_GRAPH(new com.ntmcursed.controlpanel.instruments.types.graph.Graph.CCPGraphSyncPacket()),
-		CCP_LEVER(new com.ntmcursed.controlpanel.instruments.types.lever.LeverBase.CCPLeverSyncPacket());
+		CCP_LEVER(new com.ntmcursed.controlpanel.instruments.types.lever.LeverBase.CCPLeverSyncPacket()),
+		TRACKER(new com.ntmcursed.dev.LeafiaDebug.Tracker.LeafiaTrackerPacket()),
+		VISUALIZER(new com.ntmcursed.dev.LeafiaDebug.Tracker.VisualizerPacket()),
+		ENTITY_SOUND(new com.ntmcursed.passive.EntityAttachedSounds.AttachedSoundPacket());
 
 		final LeafiaCustomPacketEncoder encoder;
 

@@ -4,6 +4,7 @@ import com.ntmcursed.controlpanel.ControlEvent;
 import com.ntmcursed.controlpanel.ControlEventSystem;
 import com.ntmcursed.controlpanel.ControlRegistry;
 import com.ntmcursed.controlpanel.modular.StockNodesRegister;
+import com.ntmcursed.database.ReactorTiers;
 import com.ntmcursed.dfc.DesignatorHandler;
 import com.ntmcursed.dfc.CursedFluids;
 import com.ntmcursed.dfc.block.CursedBlocks;
@@ -11,8 +12,11 @@ import com.ntmcursed.dfc.debris.CursedEntities;
 import com.ntmcursed.dfc.item.CursedItems;
 import com.ntmcursed.dfc.CursedRecipes;
 import com.ntmcursed.dfc.CoreStats;
+import com.ntmcursed.eventbuses.LeafiaServerListener;
 import com.ntmcursed.meteor.MeteorEvents;
+import com.ntmcursed.hooks.EarlyMixinHooks;
 import com.ntmcursed.net.CursedNet;
+import com.ntmcursed.transformer.WorldServerLeafia;
 
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
@@ -21,6 +25,8 @@ import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 @Mod(modid = CursedAddon.MODID, name = "NTM Cursed Addon", version = CursedAddon.VERSION, dependencies = "required-after:hbm")
@@ -64,6 +70,10 @@ public class CursedAddon {
 		MinecraftForge.EVENT_BUS.register(ControlEventSystem.INSTANCE);
 		MinecraftForge.EVENT_BUS.register(new DesignatorHandler());
 		MinecraftForge.EVENT_BUS.register(new MeteorEvents());
+		LeafiaServerListener.register();
+		EarlyMixinHooks.registerEntityRemovedHandler(WorldServerLeafia::onEntityRemoved);
+		EarlyMixinHooks.registerItemDroppedHandler(WorldServerLeafia::onItemDroppedByPlayer);
+		EarlyMixinHooks.registerBlockBreakProgressHandler(WorldServerLeafia::player_onBreakBlockProgress);
 		proxy.init(event);
 	}
 
@@ -72,6 +82,17 @@ public class CursedAddon {
 		CoreStats.init();
 		CursedItems.registerHazards();
 		CursedRecipes.registerLate();
+		ReactorTiers.register();
 		proxy.postInit(event);
+	}
+
+	@EventHandler
+	public void serverStarting(FMLServerStartingEvent event) {
+		event.registerServerCommand(new CommandLeaf());
+	}
+
+	@EventHandler
+	public void serverStopped(FMLServerStoppedEvent event) {
+		proxy.onServerStopped(event);
 	}
 }

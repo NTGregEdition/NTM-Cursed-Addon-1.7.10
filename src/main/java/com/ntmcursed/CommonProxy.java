@@ -15,6 +15,7 @@ import com.ntmcursed.net.FxPacket;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IChatComponent;
@@ -27,6 +28,8 @@ public class CommonProxy {
 	public void init(FMLInitializationEvent event) { }
 
 	public void postInit(FMLPostInitializationEvent event) { }
+
+	public void onServerStopped(FMLServerStoppedEvent event) { }
 
 	/** Client tick of a DFC core (particles, looped sounds, shock arcs); no-op on a dedicated server. */
 	public void tickCoreClient(TileEntity core, DfcCoreState state) { }

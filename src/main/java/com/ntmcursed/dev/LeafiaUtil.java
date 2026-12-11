@@ -1,20 +1,35 @@
 package com.ntmcursed.dev;
 
+import api.hbm.fluidmk2.IFluidConnectorMK2;
 import com.hbm.inventory.fluid.FluidType;
 import com.hbm.inventory.fluid.tank.FluidTank;
 import com.hbm.items.machine.IItemFluidIdentifier;
+import com.hbm.tileentity.TileEntityProxyBase;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.dev.firestorm.IFirestormBlock;
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.IFluidHandler;
 
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -64,6 +79,303 @@ public class LeafiaUtil {
 			return value.matches(regex);
 		} catch (PatternSyntaxException ignored) {
 			return false;
+		}
+	}
+
+	private static Vec3 vecAdd(Vec3 a, Vec3 b) {
+		return Vec3.createVectorHelper(a.xCoord + b.xCoord, a.yCoord + b.yCoord, a.zCoord + b.zCoord);
+	}
+
+	private static Vec3 vecScale(Vec3 v, double s) {
+		return Vec3.createVectorHelper(v.xCoord * s, v.yCoord * s, v.zCoord * s);
+	}
+
+	public static class LeafiaRayTraceConfig {
+		public final World world;
+		public final Vec3 start;
+		public final Vec3 end;
+		public final Vec3 unitDir;
+		public final ForgeDirection pivotAxisFace;
+		public final Vec3 secondaryVector;
+
+		LeafiaRayTraceConfig(World world, Vec3 start, Vec3 end, Vec3 unitDir, ForgeDirection pivotAxisFace, Vec3 secondaryVector) {
+			this.world = world;
+			this.start = start;
+			this.end = end;
+			this.unitDir = unitDir;
+			this.pivotAxisFace = pivotAxisFace;
+			this.secondaryVector = secondaryVector;
+		}
+	}
+
+	public static class LeafiaRayTraceProgress {
+		public final int distanceAlongPivot;
+		public final Vec3 posIntended;
+		public final BlockPos posSnapped;
+		public final Block block;
+		public final int meta;
+		public final Material material;
+		public boolean stop = false;
+
+		LeafiaRayTraceProgress(int distanceAlongPivot, Vec3 posIntended, BlockPos posSnapped, Block block, int meta, Material material) {
+			this.distanceAlongPivot = distanceAlongPivot;
+			this.posIntended = posIntended;
+			this.posSnapped = posSnapped;
+			this.block = block;
+			this.meta = meta;
+			this.material = material;
+		}
+	}
+
+	public static class LeafiaRayTraceControl<T> {
+		final T value;
+		final boolean stop;
+		final boolean overwrite;
+
+		private LeafiaRayTraceControl(T value, boolean stop, boolean overwrite) {
+			this.value = value;
+			this.stop = stop;
+			this.overwrite = overwrite;
+		}
+	}
+
+	public static class LeafiaRayTraceController<T> {
+		public LeafiaRayTraceControl<T> RETURN(T value) { return new LeafiaRayTraceControl<>(value, true, true); }
+		public LeafiaRayTraceControl<T> BREAK() { return new LeafiaRayTraceControl<>(null, true, false); }
+		public LeafiaRayTraceControl<T> CONTINUE(T value) { return new LeafiaRayTraceControl<>(value, false, true); }
+		public LeafiaRayTraceControl<T> CONTINUE() { return new LeafiaRayTraceControl<>(null, false, false); }
+		private LeafiaRayTraceController() {}
+	}
+
+	@FunctionalInterface
+	public interface LeafiaRayTraceFunction<T> {
+		LeafiaRayTraceControl<T> process(LeafiaRayTraceController<T> process, LeafiaRayTraceConfig config, LeafiaRayTraceProgress current);
+	}
+
+	public static <T> T leafiaRayTraceBlocksCustom(World world, Vec3 start, Vec3 end, LeafiaRayTraceFunction<T> callback) {
+		Vec3 direction = Vec3.createVectorHelper(end.xCoord - start.xCoord, end.yCoord - start.yCoord, end.zCoord - start.zCoord);
+		Vec3 unit = direction.normalize();
+		double[] inclinations = new double[2];
+		double maxAxisValue;
+
+		Vec3 dirAbs = Vec3.createVectorHelper(Math.abs(direction.xCoord), Math.abs(direction.yCoord), Math.abs(direction.zCoord));
+		Vec3 mVector;
+		Vec3 aVector;
+		Vec3 bVector;
+		ForgeDirection facing;
+		if (dirAbs.xCoord == 0 && dirAbs.yCoord == 0 && dirAbs.zCoord == 0) {
+			facing = ForgeDirection.EAST;
+			mVector = Vec3.createVectorHelper(1, 0, 0);
+			aVector = Vec3.createVectorHelper(0, 1, 0);
+			bVector = Vec3.createVectorHelper(0, 0, 1);
+			inclinations[0] = 0;
+			inclinations[1] = 0;
+			maxAxisValue = 0;
+		} else if ((dirAbs.xCoord >= dirAbs.yCoord) && (dirAbs.xCoord >= dirAbs.zCoord)) {
+			facing = (direction.xCoord > 0) ? ForgeDirection.EAST : ForgeDirection.WEST;
+			mVector = Vec3.createVectorHelper(1, 0, 0);
+			aVector = Vec3.createVectorHelper(0, 1, 0);
+			bVector = Vec3.createVectorHelper(0, 0, 1);
+			inclinations[0] = direction.yCoord / dirAbs.xCoord;
+			inclinations[1] = direction.zCoord / dirAbs.xCoord;
+			maxAxisValue = direction.xCoord;
+		} else if ((dirAbs.yCoord >= dirAbs.xCoord) && (dirAbs.yCoord >= dirAbs.zCoord)) {
+			facing = (direction.yCoord > 0) ? ForgeDirection.UP : ForgeDirection.DOWN;
+			mVector = Vec3.createVectorHelper(0, 1, 0);
+			aVector = Vec3.createVectorHelper(1, 0, 0);
+			bVector = Vec3.createVectorHelper(0, 0, 1);
+			inclinations[0] = direction.xCoord / dirAbs.yCoord;
+			inclinations[1] = direction.zCoord / dirAbs.yCoord;
+			maxAxisValue = direction.yCoord;
+		} else if ((dirAbs.zCoord >= dirAbs.xCoord) && (dirAbs.zCoord >= dirAbs.yCoord)) {
+			facing = (direction.zCoord > 0) ? ForgeDirection.SOUTH : ForgeDirection.NORTH;
+			mVector = Vec3.createVectorHelper(0, 0, 1);
+			aVector = Vec3.createVectorHelper(1, 0, 0);
+			bVector = Vec3.createVectorHelper(0, 1, 0);
+			inclinations[0] = direction.xCoord / dirAbs.zCoord;
+			inclinations[1] = direction.yCoord / dirAbs.zCoord;
+			maxAxisValue = direction.zCoord;
+		} else {
+			throw new RuntimeException("Cannot find maximum axis :/");
+		}
+
+		LeafiaRayTraceConfig config = new LeafiaRayTraceConfig(
+			world, start, end, unit, facing,
+			vecAdd(vecScale(aVector, inclinations[0]), vecScale(bVector, inclinations[1]))
+		);
+		LeafiaRayTraceController<T> session = new LeafiaRayTraceController<>();
+		T returnValue = null;
+		int maxSteps = (int) Math.floor(Math.abs(maxAxisValue));
+		for (int m = 0; m <= maxSteps; m++) {
+			Vec3 posVec = vecAdd(
+				vecAdd(start, vecScale(mVector, m * Math.signum(maxAxisValue))),
+				vecAdd(vecScale(aVector, m * inclinations[0]), vecScale(bVector, m * inclinations[1]))
+			);
+			int aMin = (int) Math.floor(Math.abs(inclinations[0] * m));
+			int aMax = (int) Math.ceil(Math.abs(inclinations[0] * m));
+			int bMin = (int) Math.floor(Math.abs(inclinations[1] * m));
+			int bMax = (int) Math.ceil(Math.abs(inclinations[1] * m));
+			for (int a = aMin; a <= aMax; a++) {
+				for (int b = bMin; b <= bMax; b++) {
+					Vec3 snappedVec = vecAdd(
+						vecAdd(start, vecScale(mVector, m * Math.signum(maxAxisValue))),
+						vecAdd(vecScale(aVector, a * Math.signum(inclinations[0])), vecScale(bVector, b * Math.signum(inclinations[1])))
+					);
+					BlockPos pos = new BlockPos(snappedVec.xCoord, snappedVec.yCoord, snappedVec.zCoord);
+					int px = pos.getX(), py = pos.getY(), pz = pos.getZ();
+					if (py >= 0 && py < world.getHeight() && world.blockExists(px, py, pz)) {
+						Block block = world.getBlock(px, py, pz);
+						int meta = world.getBlockMetadata(px, py, pz);
+						LeafiaRayTraceProgress progress = new LeafiaRayTraceProgress(
+							m, posVec, pos, block, meta, block.getMaterial()
+						);
+						LeafiaRayTraceControl<T> signal = callback.process(session, config, progress);
+						if (signal.overwrite) returnValue = signal.value;
+						if (signal.stop) return returnValue;
+					}
+				}
+			}
+		}
+		return returnValue;
+	}
+
+	@Nullable
+	public static MovingObjectPosition leafiaRayTraceBlocks(World world, Vec3 start, Vec3 end, boolean stopOnLiquid, boolean ignoreBlockWithoutBoundingBox, boolean returnLastUncollidableBlock) {
+		return leafiaRayTraceBlocksCustom(world, start, end, new LeafiaRayTraceFunction<MovingObjectPosition>() {
+			@Override
+			public LeafiaRayTraceControl<MovingObjectPosition> process(LeafiaRayTraceController<MovingObjectPosition> process, LeafiaRayTraceConfig config, LeafiaRayTraceProgress current) {
+				Block block = current.block;
+				BlockPos pos = current.posSnapped;
+				int px = pos.getX(), py = pos.getY(), pz = pos.getZ();
+				Vec3 posVec = current.posIntended;
+				Vec3 unit = config.unitDir;
+				if (!ignoreBlockWithoutBoundingBox || current.material == Material.portal || block.getCollisionBoundingBoxFromPool(world, px, py, pz) != null) {
+					if (block.canCollideCheck(current.meta, stopOnLiquid)) {
+						Vec3 segStart = Vec3.createVectorHelper(
+							posVec.xCoord - unit.xCoord * 2,
+							posVec.yCoord - unit.yCoord * 2,
+							posVec.zCoord - unit.zCoord * 2
+						);
+						Vec3 segEnd = Vec3.createVectorHelper(
+							posVec.xCoord + unit.xCoord * 2,
+							posVec.yCoord + unit.yCoord * 2,
+							posVec.zCoord + unit.zCoord * 2
+						);
+						MovingObjectPosition result = block.collisionRayTrace(world, px, py, pz, segStart, segEnd);
+						if (result != null) {
+							return process.RETURN(result);
+						}
+					} else if (returnLastUncollidableBlock) {
+						return process.CONTINUE(new MovingObjectPosition(px, py, pz, config.pivotAxisFace.ordinal(), posVec, false));
+					}
+				}
+				return process.CONTINUE();
+			}
+		});
+	}
+
+	public static AxisAlignedBB getAABBRadius(Vec3 center, double radius) {
+		return AxisAlignedBB.getBoundingBox(
+			center.xCoord - radius, center.yCoord - radius, center.zCoord - radius,
+			center.xCoord + radius, center.yCoord + radius, center.zCoord + radius
+		);
+	}
+
+	public static Vec3 getBlockPosCenter(BlockPos pos) {
+		return Vec3.createVectorHelper(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+	}
+
+	public interface FFConnectHook {
+		@Nullable
+		Boolean canConnect(IBlockAccess world, BlockPos pos, TileEntity te, TileEntity mainTE, @Nullable FluidType type, @Nullable ForgeDirection facing);
+	}
+
+	public static final List<FFConnectHook> FF_CONNECT_HOOKS = new ArrayList<>();
+	public static final List<BiConsumer<net.minecraftforge.fluids.FluidTank, net.minecraftforge.fluids.FluidTank>> FF_TAG_TRANSFER_HOOKS = new ArrayList<>();
+
+	public static boolean canConnectFF(IBlockAccess world, int x, int y, int z, ForgeDirection dir, FluidType type) {
+		return canConnectFF(world, new BlockPos(x, y, z), type, dir.getOpposite());
+	}
+
+	public static boolean canConnectFF(IBlockAccess world, BlockPos pos, @Nullable FluidType type, @Nullable ForgeDirection facing) {
+		TileEntity tileentity = world.getTileEntity(pos.getX(), pos.getY(), pos.getZ());
+		if (tileentity == null) return false;
+		TileEntity mainTE = tileentity;
+		if (tileentity instanceof TileEntityProxyBase) {
+			mainTE = ((TileEntityProxyBase) tileentity).getTE();
+		}
+		for (FFConnectHook hook : FF_CONNECT_HOOKS) {
+			Boolean res = hook.canConnect(world, pos, tileentity, mainTE, type, facing);
+			if (res != null) return res.booleanValue();
+		}
+		if (tileentity instanceof IFluidConnectorMK2 && type != null && facing != null) {
+			return ((IFluidConnectorMK2) tileentity).canConnect(type, facing);
+		}
+		if (mainTE instanceof IFluidHandler) {
+			return true;
+		}
+		return false;
+	}
+
+	public static boolean canConnectFF(IBlockAccess world, BlockPos pos, @Nullable Fluid fluid, @Nullable ForgeDirection facing) {
+		TileEntity tileentity = world.getTileEntity(pos.getX(), pos.getY(), pos.getZ());
+		if (tileentity == null) return false;
+		TileEntity mainTE = tileentity;
+		if (tileentity instanceof TileEntityProxyBase) {
+			mainTE = ((TileEntityProxyBase) tileentity).getTE();
+		}
+		for (FFConnectHook hook : FF_CONNECT_HOOKS) {
+			Boolean res = hook.canConnect(world, pos, tileentity, mainTE, null, facing);
+			if (res != null) return res.booleanValue();
+		}
+		if (mainTE instanceof IFluidHandler) {
+			if (fluid == null || facing == null) return true;
+			IFluidHandler handler = (IFluidHandler) mainTE;
+			return handler.canFill(facing, fluid) || handler.canDrain(facing, fluid);
+		}
+		return false;
+	}
+
+	public static int fillFF(net.minecraftforge.fluids.FluidTank sending, net.minecraftforge.fluids.FluidTank receiving, int amount) {
+		if (sending == null || receiving == null || sending.getFluid() == null) return 0;
+		if (amount <= 0) return 0;
+		net.minecraftforge.fluids.FluidStack sendingStack = sending.getFluid();
+		net.minecraftforge.fluids.FluidStack receivingStack = receiving.getFluid();
+		if (receivingStack != null && !receivingStack.isFluidEqual(sendingStack)) return 0;
+
+		int available = Math.min(amount, sending.getFluidAmount());
+		int space = receiving.getCapacity() - receiving.getFluidAmount();
+		int toFill = Math.min(available, space);
+		if (toFill <= 0) return 0;
+
+		if (receivingStack == null) {
+			net.minecraftforge.fluids.FluidStack stack = sendingStack.copy();
+			stack.amount = toFill;
+			receiving.setFluid(stack);
+		} else {
+			receivingStack.amount += toFill;
+			transferFluidTags(sendingStack, receivingStack);
+		}
+		for (BiConsumer<net.minecraftforge.fluids.FluidTank, net.minecraftforge.fluids.FluidTank> hook : FF_TAG_TRANSFER_HOOKS) {
+			hook.accept(sending, receiving);
+		}
+		sending.drain(toFill, true);
+		return toFill;
+	}
+
+	@SuppressWarnings("unchecked")
+	public static void transferFluidTags(net.minecraftforge.fluids.FluidStack sending, net.minecraftforge.fluids.FluidStack receiving) {
+		if (sending == null || receiving == null || sending.tag == null) return;
+		if (receiving.tag == null) {
+			NBTTagCompound copy = new NBTTagCompound();
+			for (Object keyObj : sending.tag.func_150296_c()) {
+				String key = (String) keyObj;
+				NBTBase tagVal = sending.tag.getTag(key);
+				if (tagVal != null) {
+					copy.setTag(key, tagVal.copy());
+				}
+			}
+			receiving.tag = copy;
 		}
 	}
 
