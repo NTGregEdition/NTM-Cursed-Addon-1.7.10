@@ -1,5 +1,8 @@
 package com.ntmcursed.mixin;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -16,8 +19,13 @@ import com.hbm.tileentity.TileEntityMachineBase;
 import com.hbm.tileentity.TilePort.PortDef;
 import com.hbm.tileentity.machine.TileEntityCore;
 import com.hbm.tileentity.machine.TileEntityCoreInjector;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.controlpanel.ControlEventSystem;
+import com.ntmcursed.controlpanel.IControllable;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueFloat;
 import com.ntmcursed.dfc.DfcAim;
 import com.ntmcursed.dfc.IDfcComponent;
 import com.ntmcursed.dfc.gui.ContainerDfcInjector;
@@ -31,7 +39,7 @@ import net.minecraft.world.World;
 
 /** Injector that feeds the core it is aimed at instead of only the one straight ahead. */
 @Mixin(value = TileEntityCoreInjector.class, remap = false)
-public abstract class MixinTileEntityCoreInjector extends TileEntityMachineBase implements IDfcComponent {
+public abstract class MixinTileEntityCoreInjector extends TileEntityMachineBase implements IDfcComponent, IControllable {
 
 	@Shadow public FluidTank[] tanks;
 	@Shadow public int beam;
@@ -58,6 +66,9 @@ public abstract class MixinTileEntityCoreInjector extends TileEntityMachineBase 
 	@Inject(method = {"updateEntity", "func_145845_h"}, at = @At("HEAD"), cancellable = true, remap = false)
 	private void dfc$update(CallbackInfo ci) {
 
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).addControllable(this);
+		}
 		if(CursedConfig.disableAddonDFC) return;
 		ci.cancel();
 
@@ -136,5 +147,23 @@ public abstract class MixinTileEntityCoreInjector extends TileEntityMachineBase 
 	@Inject(method = "deserialize", at = @At("TAIL"), remap = false)
 	private void dfc$deserialize(ByteBuf buf, CallbackInfo ci) {
 		dfc$aim.deserialize(buf);
+	}
+
+	@Override
+	public Map<String, DataValue> getQueryData() {
+		Map<String, DataValue> map = new HashMap<String, DataValue>();
+		map.put("tankA", new DataValueFloat(tanks[0].getFill()));
+		map.put("tankB", new DataValueFloat(tanks[1].getFill()));
+		return map;
+	}
+
+	@Override
+	public BlockPos getControlPos() {
+		return new BlockPos(xCoord, yCoord, zCoord);
+	}
+
+	@Override
+	public World getControlWorld() {
+		return worldObj;
 	}
 }

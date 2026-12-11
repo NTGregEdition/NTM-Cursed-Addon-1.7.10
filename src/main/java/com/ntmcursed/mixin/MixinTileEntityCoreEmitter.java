@@ -1,5 +1,10 @@
 package com.ntmcursed.mixin;
 
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -12,8 +17,14 @@ import com.hbm.inventory.fluid.tank.FluidTank;
 import com.hbm.tileentity.TileEntityMachineBase;
 import com.hbm.tileentity.TilePort.PortDef;
 import com.hbm.tileentity.machine.TileEntityCoreEmitter;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.controlpanel.ControlEvent;
+import com.ntmcursed.controlpanel.ControlEventSystem;
+import com.ntmcursed.controlpanel.IControllable;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueFloat;
 import com.ntmcursed.dfc.DfcAim;
 import com.ntmcursed.dfc.DfcCoolant;
 import com.ntmcursed.dfc.CursedFluids;
@@ -34,7 +45,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 /** Aims the emitter beam at a designated target and delivers it to the reworked core. */
 @Mixin(value = TileEntityCoreEmitter.class, remap = false)
-public abstract class MixinTileEntityCoreEmitter extends TileEntityMachineBase implements IDfcComponent, ISPKReceiver, IDfcCoolant, IFluidStandardSenderMK2 {
+public abstract class MixinTileEntityCoreEmitter extends TileEntityMachineBase implements IDfcComponent, ISPKReceiver, IDfcCoolant, IFluidStandardSenderMK2, IControllable {
 
 	@Shadow public long power;
 	@Shadow public int watts;
@@ -82,6 +93,9 @@ public abstract class MixinTileEntityCoreEmitter extends TileEntityMachineBase i
 	@Inject(method = {"updateEntity", "func_145845_h"}, at = @At("HEAD"), cancellable = true, remap = false)
 	private void dfc$update(CallbackInfo ci) {
 
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).addControllable(this);
+		}
 		if(CursedConfig.disableAddonDFC) return;
 		ci.cancel();
 
@@ -191,5 +205,46 @@ public abstract class MixinTileEntityCoreEmitter extends TileEntityMachineBase i
 	private void dfc$deserialize(ByteBuf buf, CallbackInfo ci) {
 		dfc$aim.deserialize(buf);
 		dfc$output.deserialize(buf);
+	}
+
+	@Override
+	public BlockPos getControlPos() {
+		return new BlockPos(xCoord, yCoord, zCoord);
+	}
+
+	@Override
+	public World getControlWorld() {
+		return worldObj;
+	}
+
+	@Override
+	public void receiveEvent(BlockPos from, ControlEvent e) {
+		if("set_booster_active".equals(e.name)) {
+			DataValue v = e.vars.get("active");
+			if(v != null) {
+				isOn = v.getNumber() >= 1.0F;
+				markDirty();
+			}
+		} else if("set_booster_level".equals(e.name)) {
+			DataValue v = e.vars.get("level");
+			if(v != null) {
+				watts = MathHelper.clamp_int(Math.round(v.getNumber()), 1, 100);
+				markDirty();
+			}
+		}
+	}
+
+	@Override
+	public Map<String, DataValue> getQueryData() {
+		Map<String, DataValue> map = new HashMap<String, DataValue>();
+		map.put("active", new DataValueFloat(isOn ? 1 : 0));
+		map.put("level", new DataValueFloat(watts));
+		map.put("emitted", new DataValueFloat(prev));
+		return map;
+	}
+
+	@Override
+	public List<String> getInEvents() {
+		return Arrays.asList("set_booster_level", "set_booster_active");
 	}
 }

@@ -4,6 +4,9 @@
 
 package com.ntmcursed.dfc.tile;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import com.hbm.inventory.fluid.FluidType;
 import com.hbm.inventory.fluid.Fluids;
 import com.hbm.inventory.fluid.tank.FluidTank;
@@ -11,7 +14,12 @@ import com.hbm.inventory.fluid.trait.FT_Heatable;
 import com.hbm.inventory.fluid.trait.FT_Heatable.HeatingStep;
 import com.hbm.items.machine.IItemFluidIdentifier;
 import com.hbm.tileentity.machine.TileEntityCore;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.controlpanel.ControlEventSystem;
+import com.ntmcursed.controlpanel.IControllable;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueFloat;
 import com.ntmcursed.dfc.DfcCoreState;
 import com.ntmcursed.dfc.IDfcCore;
 
@@ -20,9 +28,10 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 
 /** Boils fluid with the core's heat: each conversion step lowers the core temperature. Compression chains several boiling steps. */
-public class TileExchanger extends TileDfcBase implements IFluidStandardTransceiverMK2 {
+public class TileExchanger extends TileDfcBase implements IFluidStandardTransceiverMK2, IControllable {
 
 	private static final double MB_PER_CELSIUS = 1000.0D;
 
@@ -145,6 +154,7 @@ public class TileExchanger extends TileDfcBase implements IFluidStandardTranscei
 			return;
 		}
 
+		ControlEventSystem.get(worldObj).addControllable(this);
 		setupAllPorts(getPorts());
 		updatePortFIFO();
 
@@ -251,5 +261,39 @@ public class TileExchanger extends TileDfcBase implements IFluidStandardTranscei
 		compression = buf.readInt();
 		amountToHeat = buf.readInt();
 		tickDelay = buf.readInt();
+	}
+
+	@Override
+	public void invalidate() {
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).removeControllable(this);
+		}
+		super.invalidate();
+	}
+
+	@Override
+	public void onChunkUnload() {
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).removeControllable(this);
+		}
+		super.onChunkUnload();
+	}
+
+	@Override
+	public Map<String, DataValue> getQueryData() {
+		Map<String, DataValue> map = new HashMap<String, DataValue>();
+		map.put("input", new DataValueFloat(input.getFill()));
+		map.put("output", new DataValueFloat(output.getFill()));
+		return map;
+	}
+
+	@Override
+	public BlockPos getControlPos() {
+		return new BlockPos(xCoord, yCoord, zCoord);
+	}
+
+	@Override
+	public World getControlWorld() {
+		return worldObj;
 	}
 }

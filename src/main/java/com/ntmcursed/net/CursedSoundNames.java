@@ -30,6 +30,11 @@ public final class CursedSoundNames {
 	public static final String CRUCIFIX = NS + "crucifix";
 	public static final String BUTTON_YES = NS + "ui.button.yes";
 	public static final String BUTTON_NO = NS + "ui.button.no";
+	public static final String UI_BUTTON_INVALID = NS + "ui.button.invalid";
+	public static final String UI_BUTTON_KEYPAD = NS + "ui.button.keypad";
+	public static final String SB_WALL_SWITCH = NS + "external.sbwallswitch";
+	public static final String SB_WALL_BUTTON = NS + "external.sbwallbutton";
+	public static final String AZ5 = NS + "block.az5";
 	public static final String CRUCIFIX_FAIL = NS + "crucifix_fail";
 	public static final String ABSORBER_EXPLODE = NS + "amsp.explode";
 

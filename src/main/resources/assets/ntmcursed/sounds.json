@@ -256,5 +256,32 @@
         "stream": false
       }
     ]
+  },
+  "external.sbwallswitch": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/apexconsole2switch",
+        "stream": false
+      }
+    ]
+  },
+  "external.sbwallbutton": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/tinywallbutton",
+        "stream": false
+      }
+    ]
+  },
+  "block.az5": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/az5",
+        "stream": false
+      }
+    ]
   }
 }

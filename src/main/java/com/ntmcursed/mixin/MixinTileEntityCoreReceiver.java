@@ -1,5 +1,10 @@
 package com.ntmcursed.mixin;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -16,8 +21,14 @@ import com.hbm.tileentity.TileEntityMachineBase;
 import com.hbm.tileentity.TilePort.PortDef;
 import com.hbm.tileentity.machine.TileEntityCore;
 import com.hbm.tileentity.machine.TileEntityCoreReceiver;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.controlpanel.ControlEvent;
+import com.ntmcursed.controlpanel.ControlEventSystem;
+import com.ntmcursed.controlpanel.IControllable;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueFloat;
 import com.ntmcursed.dfc.CursedFluids;
 import com.ntmcursed.dfc.DfcAim;
 import com.ntmcursed.dfc.DfcCoolant;
@@ -40,7 +51,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 /** Absorber that registers with the aimed core, draws a configurable share of its output and bursts when overheated. */
 @Mixin(value = TileEntityCoreReceiver.class, remap = false)
-public abstract class MixinTileEntityCoreReceiver extends TileEntityMachineBase implements IDfcReceiver, IControlReceiver, ISPKProvider, ISPKReceiver, IDfcCoolant, IFluidStandardSenderMK2 {
+public abstract class MixinTileEntityCoreReceiver extends TileEntityMachineBase implements IDfcReceiver, IControlReceiver, ISPKProvider, ISPKReceiver, IDfcCoolant, IFluidStandardSenderMK2, IControllable {
 
 	private static final long MAX_JOULES = Long.MAX_VALUE / 5000L;
 
@@ -151,6 +162,9 @@ public abstract class MixinTileEntityCoreReceiver extends TileEntityMachineBase 
 	@Inject(method = {"updateEntity", "func_145845_h"}, at = @At("HEAD"), cancellable = true, remap = false)
 	private void dfc$update(CallbackInfo ci) {
 
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).addControllable(this);
+		}
 		if(CursedConfig.disableAddonDFC) return;
 
 		DfcAim aim = dfc$aim;
@@ -284,5 +298,41 @@ public abstract class MixinTileEntityCoreReceiver extends TileEntityMachineBase 
 		dfc$received = buf.readLong();
 		dfc$relayed = buf.readLong();
 		dfc$output.deserialize(buf);
+	}
+
+	@Override
+	public BlockPos getControlPos() {
+		return new BlockPos(xCoord, yCoord, zCoord);
+	}
+
+	@Override
+	public World getControlWorld() {
+		return worldObj;
+	}
+
+	@Override
+	public void receiveEvent(BlockPos from, ControlEvent e) {
+		if("set_absorber_level".equals(e.name)) {
+			DataValue v = e.vars.get("level");
+			if(v != null) {
+				dfcSetLevel(v.getNumber() / 100.0D);
+				markDirty();
+			}
+		}
+	}
+
+	@Override
+	public Map<String, DataValue> getQueryData() {
+		Map<String, DataValue> map = new HashMap<String, DataValue>();
+		map.put("level", new DataValueFloat((float) (dfc$level * 100.0D)));
+		map.put("stress", new DataValueFloat(dfc$stress * 100.0F / 300.0F));
+		map.put("received", new DataValueFloat(CursedConfig.disableAddonDFC ? (float) joules : (float) dfc$received));
+		map.put("power", new DataValueFloat((float) power));
+		return map;
+	}
+
+	@Override
+	public List<String> getInEvents() {
+		return Collections.singletonList("set_absorber_level");
 	}
 }

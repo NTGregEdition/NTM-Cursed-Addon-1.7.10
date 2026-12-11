@@ -33,7 +33,26 @@ public class CursedLateMixins implements ILateMixinLoader {
 				"MixinTileEntityFEL",
 				"MixinItemDesignator",
 				"MixinItemDesignatorRange",
-				"MixinEnumBatteryPack"
+				"MixinEnumBatteryPack",
+				"controlpanel.MixinTileEntityLoadedBase",
+				"controlpanel.MixinTileEntityBarrel",
+				"controlpanel.MixinTileEntityBatterySocket",
+				"controlpanel.MixinTileEntityCableGauge",
+				"controlpanel.MixinTileEntityPipeGauge",
+				"controlpanel.MixinTileEntityFluidPump",
+				"controlpanel.MixinTileEntityHeaterElectric",
+				"controlpanel.MixinTileEntityFireboxBase",
+				"controlpanel.MixinTileEntityHeaterHeatex",
+				"controlpanel.MixinTileEntityHeaterOilburner",
+				"controlpanel.MixinTileEntityMachineLargeTurbine",
+				"controlpanel.MixinTileEntityTurbineBase",
+				"controlpanel.MixinTileEntityReactorZirnox",
+				"controlpanel.MixinTileEntityDoorGeneric",
+				"controlpanel.MixinTileEntityBlastDoor",
+				"controlpanel.MixinTileEntityMachineSiren",
+				"controlpanel.MixinTileEntityTurretBaseNT",
+				"controlpanel.MixinTileEntityCraneConsole",
+				"controlpanel.MixinTileEntityRBMKBase"
 		);
 	}
 }

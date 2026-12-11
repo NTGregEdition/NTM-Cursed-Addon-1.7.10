@@ -1,5 +1,9 @@
 package com.ntmcursed;
 
+import com.ntmcursed.controlpanel.ControlEvent;
+import com.ntmcursed.controlpanel.ControlEventSystem;
+import com.ntmcursed.controlpanel.ControlRegistry;
+import com.ntmcursed.controlpanel.modular.StockNodesRegister;
 import com.ntmcursed.dfc.DesignatorHandler;
 import com.ntmcursed.dfc.CursedFluids;
 import com.ntmcursed.dfc.block.CursedBlocks;
@@ -46,6 +50,17 @@ public class CursedAddon {
 	public void init(FMLInitializationEvent event) {
 		CursedBlocks.registerTileEntities();
 		CursedRecipes.register();
+		ControlEvent.init();
+		com.ntmcursed.controlpanel.instruments.AddonControlType.init();
+		com.ntmcursed.controlpanel.instruments.AddonInstrumentRegister.register();
+		ControlRegistry.init();
+		StockNodesRegister.register();
+		com.ntmcursed.controlpanel.addon.AddonNodesRegister.register();
+		com.ntmcursed.controlpanel.ic10.IC10.init();
+		cpw.mods.fml.common.network.NetworkRegistry.INSTANCE.registerGuiHandler(this, new com.ntmcursed.net.CursedGuiHandler());
+		cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(new com.ntmcursed.passive.CursedTickHandler());
+		cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(ControlEventSystem.INSTANCE);
+		MinecraftForge.EVENT_BUS.register(ControlEventSystem.INSTANCE);
 		MinecraftForge.EVENT_BUS.register(new DesignatorHandler());
 		MinecraftForge.EVENT_BUS.register(new MeteorEvents());
 		proxy.init(event);

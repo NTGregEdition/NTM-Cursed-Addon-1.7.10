@@ -1,0 +1,178 @@
+package com.ntmcursed.controlpanel.controls;
+
+import com.ntmcursed.controlpanel.*;
+import com.ntmcursed.controlpanel.client.ControlPanelModels;
+import com.ntmcursed.controlpanel.client.ControlRenderHelper;
+import com.ntmcursed.controlpanel.controls.configs.SubElementBaseConfig;
+import com.ntmcursed.controlpanel.controls.configs.SubElementDisplaySevenSeg;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueFloat;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.model.IModelCustom;
+import org.lwjgl.opengl.GL11;
+
+import java.util.List;
+import java.util.Map;
+
+public class DisplaySevenSeg extends Control {
+
+	private final float[] color = new float[] { 1, 1, 1 };
+	private int digitCount = 1;
+	private boolean isDecimal = false;
+
+	public DisplaySevenSeg(String name, String registryName, ControlPanel panel) {
+		super(name, registryName, panel);
+		vars.put("value", new DataValueFloat(0));
+		configMap.put("colorR", new DataValueFloat(color[0]));
+		configMap.put("colorG", new DataValueFloat(color[1]));
+		configMap.put("colorB", new DataValueFloat(color[2]));
+		configMap.put("digitCount", new DataValueFloat(digitCount));
+		configMap.put("isDecimal", new DataValueFloat(0));
+	}
+
+	@Override
+	@SideOnly(Side.CLIENT)
+	public SubElementBaseConfig getConfigSubElement(GuiControlEdit gui, Map<String, DataValue> configs) {
+		return new SubElementDisplaySevenSeg(gui, configs);
+	}
+
+	@Override
+	public ControlType getControlType() {
+		return ControlType.DISPLAY;
+	}
+
+	@Override
+	public float[] getSize() {
+		return new float[] { .75F, 1.125F, .06F };
+	}
+
+	@Override
+	public void fillBox(float[] box) {
+		float width = getSize()[0];
+		float length = getSize()[1];
+		box[0] = posX - (width * digitCount - ((digitCount - 1) * .125F)) + width;
+		box[1] = posY;
+		box[2] = posX + width;
+		box[3] = posY + length;
+	}
+
+	@Override
+	protected void onConfigMapChanged() {
+		for (Map.Entry<String, DataValue> e : configMap.entrySet()) {
+			String key = e.getKey();
+			if ("colorR".equals(key)) {
+				color[0] = e.getValue().getNumber();
+			} else if ("colorG".equals(key)) {
+				color[1] = e.getValue().getNumber();
+			} else if ("colorB".equals(key)) {
+				color[2] = e.getValue().getNumber();
+			} else if ("digitCount".equals(key)) {
+				digitCount = (int) e.getValue().getNumber();
+			} else if ("isDecimal".equals(key)) {
+				isDecimal = e.getValue().getBoolean();
+			}
+		}
+	}
+
+	private static final byte[] chars = {
+			0x7E, 0x30, 0x6D, 0x79, 0x33, 0x5B, 0x5F, 0x70, 0x7F, 0x7B, 0x77, 0x1F, 0x4E, 0x3D, 0x4F, 0x47
+	};
+
+	@Override
+	@SideOnly(Side.CLIENT)
+	public void render() {
+		GL11.glShadeModel(GL11.GL_SMOOTH);
+		Minecraft.getMinecraft().getTextureManager().bindTexture(ControlPanelModels.ctrl_display_seven_seg_tex);
+
+		IModelCustom model = getModel();
+
+		int value = Math.max(0, (int) getVar("value").getNumber());
+		int base = isDecimal ? 10 : 16;
+
+		float lX = OpenGlHelper.lastBrightnessX;
+		float lY = OpenGlHelper.lastBrightnessY;
+
+		for (int i = 0; i < digitCount; i++) {
+			byte character = chars[value % base];
+			value /= base;
+
+			float t_off = i * getSize()[0] - i * (i > 0 ? 0.125F : 0);
+
+			GL11.glPushMatrix();
+			GL11.glTranslatef(posX - t_off, 0.0F, posY);
+
+			GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+			model.renderPart("base");
+
+			GL11.glDisable(GL11.GL_TEXTURE_2D);
+			GL11.glColor4f(0.31F, 0.31F, 0.31F, 1.0F);
+			model.renderPart("border");
+
+			OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+			for (int j = 0; j < 7; j++) {
+				boolean enabled = (character & (1 << j)) != 0;
+				float cMul = enabled ? 1.0F : 0.1F;
+				GL11.glColor4f(color[0] * cMul, color[1] * cMul, color[2] * cMul, 1.0F);
+				model.renderPart("seg_" + (6 - j));
+			}
+			OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lX, lY);
+
+			GL11.glEnable(GL11.GL_TEXTURE_2D);
+			GL11.glPopMatrix();
+		}
+
+		GL11.glShadeModel(GL11.GL_FLAT);
+		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+	}
+
+	@Override
+	@SideOnly(Side.CLIENT)
+	public IModelCustom getModel() {
+		return ControlPanelModels.ctrl_display_seven_seg;
+	}
+
+	@Override
+	@SideOnly(Side.CLIENT)
+	public ResourceLocation getGuiTexture() {
+		return ControlPanelModels.ctrl_display_seven_seg_gui_tex;
+	}
+
+	@SideOnly(Side.CLIENT)
+	@Override
+	public void renderControl(float[] renderBox, Control selectedControl, GuiControlEdit gui) {
+		float boxMinX = renderBox[0];
+		float boxMinY = renderBox[1];
+		float boxMaxX = renderBox[2];
+		float boxMaxY = renderBox[3];
+		int count = (int) getConfigs().get("digitCount").getNumber();
+		if (count <= 0) count = 1;
+		float digitWidth = (boxMaxX - boxMinX) / count;
+		float g = this == selectedControl ? 0.8F : 1.0F;
+		ControlRenderHelper.startDrawingQuads();
+		for (int i = 0; i < count; i++) {
+			float digitMinX = boxMinX + digitWidth * i;
+			float digitMaxX = digitMinX + digitWidth;
+			ControlRenderHelper.appendGuiQuad(digitMinX, boxMinY, digitMaxX, boxMaxY, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, g, 1.0F, 1.0F);
+		}
+		ControlRenderHelper.finishDrawing();
+	}
+
+	@Override
+	public AxisAlignedBB getBoundingBox() {
+		return null;
+	}
+
+	@Override
+	public void populateDefaultNodes(List<ControlEvent> receiveEvents) {
+	}
+
+	@Override
+	public Control newControl(ControlPanel panel) {
+		return new DisplaySevenSeg(name, registryName, panel);
+	}
+}

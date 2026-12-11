@@ -6,6 +6,8 @@ import com.hbm.tileentity.machine.TileEntityCoreEmitter;
 import com.hbm.tileentity.machine.TileEntityCoreInjector;
 import com.hbm.tileentity.machine.TileEntityCoreReceiver;
 import com.hbm.tileentity.machine.TileEntityCoreStabilizer;
+import com.ntmcursed.controlpanel.TileEntityControlPanel;
+import com.ntmcursed.controlpanel.client.RenderControlPanel;
 import com.ntmcursed.dfc.block.CursedBlocks;
 import com.ntmcursed.dfc.debris.AbsorberShrapnelEntity;
 import com.ntmcursed.dfc.tile.TileCEmitter;
@@ -51,6 +53,9 @@ public final class CursedRenderers {
 
 		DfcItemRender items = new DfcItemRender();
 		for(Block block : items.blocks()) MinecraftForgeClient.registerItemRenderer(Item.getItemFromBlock(block), items);
+
+		ClientRegistry.bindTileEntitySpecialRenderer(TileEntityControlPanel.class, new RenderControlPanel());
+		MinecraftForgeClient.registerItemRenderer(Item.getItemFromBlock(CursedBlocks.control_panel_custom), new RenderControlPanel.ItemRender());
 	}
 
 	private static void replaceComponent(Class<? extends TileEntity> type) {

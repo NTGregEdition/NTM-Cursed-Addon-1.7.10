@@ -116,6 +116,11 @@ public final class CursedRecipes {
 				.inputItems(new ComparableStack(ModItems.coil_copper_torus, 3), new OreDictStack(STEEL.ingot(), 3), new OreDictStack(TI.plate(), 6),
 						new ComparableStack(ModItems.plate_polymer, 12), new OreDictStack(BIGMT.ingot(), 2),
 						new ComparableStack(ModBlocks.pwr_heatex, 32), new ComparableStack(ModBlocks.watz_cooler, 16)));
+		AssemblyMachineRecipes.INSTANCE.register(new GenericRecipe("ass.leafia.panel").setup(100, 100L)
+				.outputItems(new ItemStack(CursedBlocks.control_panel_custom, 1))
+				.inputItems(new ComparableStack(ModItems.circuit, 1, EnumCircuitType.ANALOG),
+						new OreDictStack(STEEL.plate(), 6),
+						new ComparableStack(ModItems.wire_fine, 24, Mats.MAT_COPPER.id)));
 
 		PlasmaForgeRecipes forge = PlasmaForgeRecipes.INSTANCE;
 		if(!CursedConfig.disableAddonDFC) {

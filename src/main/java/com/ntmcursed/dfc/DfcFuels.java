@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.hbm.inventory.fluid.FluidType;
 import com.hbm.inventory.fluid.Fluids;
+import com.ntmcursed.fluids.traits.FT_DFCFuel;
 
 /** Fuel efficiency per fluid for the reworked DFC; fluids not listed cannot fuel the core. */
 public final class DfcFuels {
@@ -43,6 +44,9 @@ public final class DfcFuels {
 	}
 
 	public static float efficiency(FluidType type) {
+		if(type == null) return 0.0F;
+		FT_DFCFuel trait = type.getTrait(FT_DFCFuel.class);
+		if(trait != null) return trait.getModifier();
 		Float value = EFFICIENCY.get(type);
 		return value == null ? 0.0F : value;
 	}

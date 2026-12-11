@@ -6,10 +6,18 @@ import com.hbm.hazard.HazardRegistry;
 import com.hbm.hazard.HazardSystem;
 import com.hbm.main.MainRegistry;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.controlpanel.BlockControlPanel;
+import com.ntmcursed.controlpanel.ControlTorchBlock;
+import com.ntmcursed.controlpanel.ControlTorchTE;
+import com.ntmcursed.controlpanel.TileEntityControlPanel;
 import com.ntmcursed.dfc.CursedFluids;
 import com.ntmcursed.dfc.tile.TileCEmitter;
 import com.ntmcursed.dfc.tile.TileExchanger;
 import com.ntmcursed.dfc.tile.TilePulser;
+import com.ntmcursed.fluids.BaleCoriumFluid;
+import com.ntmcursed.fluids.ConcreteFluid;
+import com.ntmcursed.fluids.FluorideFluid;
+import com.ntmcursed.fluids.LOXFluid;
 import com.ntmcursed.meteor.DiverterBlock;
 import com.ntmcursed.meteor.ItemBlockDiverter;
 import com.ntmcursed.meteor.DiverterTE;
@@ -30,8 +38,15 @@ public final class CursedBlocks {
 	public static Block block_xanaxium;
 	public static Block spk_cable;
 	public static Block fluid_osmiridium;
+	public static Block fluid_fluoride;
+	public static Block fluid_balecorium;
+	public static Block fluid_concrete;
+	public static Block fluid_lox;
 	public static Block diverter;
 	public static Block diverter_unlit;
+	public static Block control_panel_custom;
+	public static Block control_torch;
+	public static Block control_torch_unlit;
 
 	private CursedBlocks() { }
 
@@ -59,10 +74,18 @@ public final class CursedBlocks {
 				.setCreativeTab(MainRegistry.machineTab).setBlockTextureName("ntmcursed:block_xanaxium");
 
 		fluid_osmiridium = new OsmiridiumFluid.OsmiridiumFluidBlock(CursedFluids.osmiridium, Material.lava).setBlockName("osmiridium_fluid");
+		fluid_fluoride = new FluorideFluid.FluorideFluidBlock(CursedFluids.fluoride, Material.lava).setBlockName("fluoride_fluid");
+		fluid_balecorium = new BaleCoriumFluid.BaleCoriumFluidBlock(CursedFluids.balecorium, ModBlocks.fluidcorium).setBlockName("balecorium_fluid");
+		fluid_concrete = new ConcreteFluid.ConcreteFluidBlock(CursedFluids.concrete, new net.minecraft.block.material.MaterialLiquid(net.minecraft.block.material.MapColor.stoneColor)).setBlockName("leafia_concrete_fluid");
+		fluid_lox = new LOXFluid.LOXFluidBlock(CursedFluids.lox, Material.water).setBlockName("oxygen_fluid");
 
 		// Both variants share one translation key, the lit one is only ever created by the tile entity
 		diverter = new DiverterBlock(true).setBlockName("meteor_diverter").setCreativeTab(null).setLightLevel(0.5F);
 		diverter_unlit = new DiverterBlock(false).setBlockName("meteor_diverter").setCreativeTab(MainRegistry.machineTab);
+
+		control_panel_custom = new BlockControlPanel(Material.iron);
+		control_torch = new ControlTorchBlock(true);
+		control_torch_unlit = new ControlTorchBlock(false);
 
 		if(!CursedConfig.disableAddonDFC) {
 			GameRegistry.registerBlock(dfc_pulser, dfc_pulser.getUnlocalizedName());
@@ -74,8 +97,15 @@ public final class CursedBlocks {
 		GameRegistry.registerBlock(block_welded_osmiridium, block_welded_osmiridium.getUnlocalizedName());
 		GameRegistry.registerBlock(block_xanaxium, block_xanaxium.getUnlocalizedName());
 		GameRegistry.registerBlock(fluid_osmiridium, fluid_osmiridium.getUnlocalizedName());
+		GameRegistry.registerBlock(fluid_fluoride, fluid_fluoride.getUnlocalizedName());
+		GameRegistry.registerBlock(fluid_balecorium, fluid_balecorium.getUnlocalizedName());
+		GameRegistry.registerBlock(fluid_concrete, fluid_concrete.getUnlocalizedName());
+		GameRegistry.registerBlock(fluid_lox, fluid_lox.getUnlocalizedName());
 		GameRegistry.registerBlock(diverter, ItemBlockDiverter.class, "tile.meteor_diverter");
 		GameRegistry.registerBlock(diverter_unlit, ItemBlockDiverter.class, "tile.meteor_diverter_unlit");
+		GameRegistry.registerBlock(control_panel_custom, "tile.control_panel_custom");
+		GameRegistry.registerBlock(control_torch, "tile.control_torch");
+		GameRegistry.registerBlock(control_torch_unlit, "tile.control_torch_unlit");
 
 		HazardSystem.register(block_welded_osmiridium, new HazardData().addEntry(HazardRegistry.DIGAMMA, 0.04F));
 		HazardSystem.register(block_xanaxium, new HazardData().addEntry(HazardRegistry.DIGAMMA, 0.04F));
@@ -83,6 +113,8 @@ public final class CursedBlocks {
 
 	public static void registerTileEntities() {
 		GameRegistry.registerTileEntity(DiverterTE.class, "ntmcursed_diverter");
+		GameRegistry.registerTileEntity(TileEntityControlPanel.class, "ntmcursed_control_panel");
+		GameRegistry.registerTileEntity(ControlTorchTE.class, "ntmcursed_control_torch");
 		if(CursedConfig.disableAddonDFC) return;
 		GameRegistry.registerTileEntity(TilePulser.class, "ntmcursed_dfc_pulser");
 		GameRegistry.registerTileEntity(TileExchanger.class, "ntmcursed_dfc_exchanger");
