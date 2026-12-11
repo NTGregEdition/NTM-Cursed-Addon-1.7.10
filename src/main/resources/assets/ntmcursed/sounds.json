@@ -1,0 +1,260 @@
+{
+  "dfc.vs": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/forcefield_loop",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.tw": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/charge_full_hold1",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.eoh": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/avactron_loop",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.glitch": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/glitch_alpha10302",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.thingy": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "leafia/thingy",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.meltdown": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "leafia/dfcstress",
+        "stream": true
+      }
+    ]
+  },
+  "dfc.explode": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "leafia/dfcexplode",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.detonate": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/1391727615",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.ignite": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/ecr_startup",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.overload": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/1205987156",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.longexplosion": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/178962800",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.actualexplosion": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/169628396",
+        "stream": false
+      }
+    ]
+  },
+  "dfc.shock": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/mus_sfx_a_lithit",
+        "stream": false
+      }
+    ]
+  },
+  "machineExplode": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/mech_explosion",
+        "stream": false
+      }
+    ]
+  },
+  "laser1.start": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/tentacleboss_beam_blast",
+        "stream": false
+      }
+    ]
+  },
+  "laser1.loop": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/crystalboss_beam",
+        "stream": false
+      }
+    ]
+  },
+  "laser1.stop": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/crystalboss_beamout",
+        "stream": false
+      }
+    ]
+  },
+  "laser2.start": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/crystaltrap_on2",
+        "stream": false
+      }
+    ]
+  },
+  "laser2.loop": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/crystaltrap_loop",
+        "stream": false
+      }
+    ]
+  },
+  "laser2.stop": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/crystaltrap_off",
+        "stream": false
+      }
+    ]
+  },
+  "pulser.active": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "misc/hsp_active",
+        "stream": false
+      }
+    ]
+  },
+  "pulser.ignite": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "misc/hsp_ignite",
+        "stream": false
+      }
+    ]
+  },
+  "crucifix": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/lsplash_crucifix",
+        "stream": false
+      }
+    ]
+  },
+  "crucifix_fail": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/lsplash_crucifix_fail",
+        "stream": false
+      }
+    ]
+  },
+  "amsp.explode": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/130768997",
+        "stream": false
+      }
+    ]
+  },
+  "ui.button.keypad": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "external/keypad_press",
+        "stream": false
+      }
+    ]
+  },
+  "ui.button.invalid": {
+    "category": "block",
+    "sounds": [
+      "external/clickon_error"
+    ]
+  },
+  "ui.button.yes": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "misc/buttonyes",
+        "stream": false
+      }
+    ]
+  },
+  "ui.button.no": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "misc/buttonno",
+        "stream": false
+      }
+    ]
+  }
+}

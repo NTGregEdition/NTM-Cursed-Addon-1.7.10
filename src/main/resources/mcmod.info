@@ -1,0 +1,15 @@
+[
+{
+  "modid": "ntmcursed",
+  "name": "NTM Cursed Addon (1.7.10 backport)",
+  "description": "Backport of the NTM-Cursed-Addon DFC rework, DFC parts and explosion effects for HBM's Nuclear Tech Mod 1.7.10.",
+  "version": "${version}",
+  "mcversion": "${mcversion}",
+  "url": "https://github.com/ntmleafia/NTM-Cursed-Addon",
+  "authorList": ["Leafia", "movblock"],
+  "credits": "Derived from Leafia's Cursed Addon, Copyright 2025-2026 Leafia (https://github.com/ntmleafia) and movblock, PolyForm Shield 1.0.0. See NOTICE. Requires HBM's Nuclear Tech Mod and UniMixins.",
+  "logoFile": "",
+  "screenshots": [],
+  "dependencies": ["hbm"]
+}
+]

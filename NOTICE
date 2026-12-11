@@ -1,0 +1,39 @@
+NTM Cursed Addon, Forge 1.7.10 backport
+
+This project is derived from Leafia's Cursed Addon (https://github.com/ntmleafia/NTM-Cursed-Addon):
+the DFC rework, DFC parts, blocks, renderers, GUIs, SPK cables, tungsten crate processing, coolant fluids and explosion effects.
+
+Required Notice: Copyright 2025-2026 Leafia (https://github.com/ntmleafia)
+Required Notice: Copyright 2025-2026 movblock <admin@movblock.mov> (https://github.com/mlbv)
+
+Code
+- src/main/java/com/ntmcursed/dfc/explosion/DfcExplosion.java is a port of an LGPL-3.0-only source file
+  (SPDX header inside the file). Text: LICENSES/LGPL-3.0-only.txt.
+- Shakecam.java and PostFx.java port the addon's LeafiaShakecam and its nuclear.json blur/bloom shader group.
+- All other code that is a port of the addon's logic (simulation, mixins, parts, renderers, GUIs, effects, SPK network, fluids)
+  follows the addon's main license, the PolyForm Shield License 1.0.0
+  (text: LICENSES/LicenseRef-PolyForm-Shield-1.0.0.txt). It contains a non-compete clause.
+
+Assets (src/main/resources/assets/ntmcursed)
+Every model, texture and sound file below was copied byte for byte from the original addon. Nothing was
+redrawn or remodelled for this port. sounds.json and the Java code are written for 1.7.10. The lang files (en_US, ja_JP,
+ru_RU, tr_TR, uk_UA, zh_CN) carry the original addon's text for the keys this port uses, copied unchanged under PolyForm Shield 1.0.0;
+the few keys the original does not have (aimer, shrapnel items, osmiridium puddle, U-238 M2 nugget) exist in en_US only.
+- models/**: 24 OBJ models from the addon's main assets. PolyForm Shield 1.0.0.
+- textures/** except the files named in the next line: 25 PNGs from the addon's main assets. PolyForm Shield 1.0.0.
+- From the addon's modules/lgpl-assets, LGPL-3.0-only (LICENSES/LGPL-3.0-only.txt): textures/gui/dfc/gui_core.png,
+  gui_injector.png, gui_receiver.png, textures/items/dfc/ams_focus_*.png and
+  textures/models/leafia/dfc/core_{emitter,receiver,injector}.png.
+- shaders/postfx/leaf_circular_blur.fsh and leaf_bloom_shockwave.fsh: the addon's screen blur and bloom programs, copied unchanged.
+  PolyForm Shield 1.0.0. shaders/postfx/blit.vsh is new for this port.
+- sounds/**: 27 OGG files from the addon's main assets. The original addon marks them LicenseRef-No-Grant
+  (LICENSES/LicenseRef-No-Grant.txt): existing rights of whoever made each recording remain with them and no
+  new grant is given.
+
+Placeholder asset (assets/hbm)
+- assets/hbm/textures/items/nugget_u238m2.png is a copy of NTM's own nugget_u238.png, standing in for the U-238 M2 nugget that
+  MixinModItems adds to NTM's namespace. It is NTM's file, not the addon's: replace it with a real texture before distributing.
+
+Before you distribute this
+- PolyForm Shield has a non-compete clause. Read it, and get permission from the original authors.
+- The sound files carry no license grant at all. Ask the authors, or remove sounds/ and sounds.json.

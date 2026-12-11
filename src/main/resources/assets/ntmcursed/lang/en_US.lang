@@ -1,0 +1,100 @@
+# NTM Cursed Addon
+
+tile.dfc_pulser.name=DFC Pulse Detonator
+tile.dfc_exchanger.name=DFC Heat Exchanger
+tile.dfc_cemitter.name=Creative DFC Booster
+tile.dfc_reinforced.name=DFC Reinforced Absorber
+tile.block_welded_osmiridium.name=Block of Welded Osmiridium
+tile.block_xanaxium.name=Block of Xanaxium-Etched Welded Osmiridium
+
+item.ams_focus_blank.name=Blank Stabilizer Lens
+item.ams_focus_limiter.name=Limiting Stabilizer Lens
+item.ams_focus_booster.name=Boosting Stabilizer Lens
+item.ams_focus_omega.name=UNDEFINED Stabilizer Lens
+item.ams_focus_safe.name=E-Shutdown Stabilizer Lens △
+item.fix_tool.name=Cruci"fix"
+item.fix_survival.name=Satanic Energy Suppressor
+item.dfcsh_cable.name=Absorber Shrapnel (Cable)
+item.dfcsh_core.name=Absorber Shrapnel (Core)
+item.dfcsh_corner.name=Absorber Shrapnel (Corner)
+item.dfcsh_front.name=Absorber Shrapnel (Front)
+item.dfcsh_beam.name=Absorber Shrapnel (Beam)
+item.supercooler.name=Supercooling Unit
+item.ingot_xanaxium.name=Xanaxium Ingot
+item.powder_xanaxium.name=Xanaxium Powder
+item.powder_osmiridium.name=Osmiridium Powder
+
+hbmmat.xanaxium=Xanaxium
+
+desc.lens.fieldmodifier=Force Field Modifier:
+desc.lens.powdrainmodifier=Power Drain Modifier:
+desc.lens.energymodifier=Core Energy Modifier:
+desc.catalyst.melting=Melting Point:
+desc.catalyst.energy=Energy Modifier:
+desc.catalyst.heat=Heat Modifier:
+desc.catalyst.fuel=Fuel Modifier:
+desc.catalyst.required=Required to contain the deadly stellar core of DFC
+desc.crucifix.tool=Throw into a collapsing core to stop the collapse
+desc.crucifix.survival=Throw into a collapsing core to stop the collapse, but it can fail
+desc.crucifix.chance=Failure chance: 80% minus 10% per active stabilizer
+desc.crucifix.boosters=Fails while an emitter feeds the core or the final phase has begun
+
+
+death.attack.dfc=%1$s burned away from immense microwave rays
+death.attack.dfcMeltdown=%1$s was vaporized in the fire of a collapsing star
+
+tile.dfc_pulser.gui.radius=Radius: %s
+tile.dfc_pulser.gui.radius.minimal=Minimal
+tile.dfc_pulser.gui.status.code=Enter code: %s
+tile.dfc_pulser.gui.status.connect=Couldn't connect to the core
+tile.dfc_pulser.gui.status.new=Enter new code: %s
+tile.dfc_pulser.gui.switch1.off=Inactive
+tile.dfc_pulser.gui.switch1.on=Active
+tile.dfc_pulser.gui.switch2=DETONATE
+gui.heatex.amount=Amount per cycle
+gui.heatex.cycle=Cycle tick delay
+gui.dfc.cemitter.output=Output: %sSPK
+gui.dfc.core.error=ERROR
+gui.dfc.core.temperature=Temperature: %s
+gui.dfc.core.stabilization=Stabilization: %d%%
+gui.dfc.core.energy=Contained Energy: %s
+gui.dfc.core.expelling=Expelling Energy: %sMSPK/s
+gui.dfc.core.potential=Potential: %d%%
+gui.dfc.receiver.input=Input:
+gui.dfc.receiver.relaying=Relaying:
+gui.dfc.receiver.output=Output:
+
+tile.dfc_emitter.name=DFC Booster
+tile.dfc_receiver.name=DFC Absorber
+tile.dfc_stabilizer.desc=Also retrieves core status$when connection is established.
+trait._machine.multiblock=Multiblock
+trait._machine.modular=Modular
+trait._machine.multiblock.core=Core Component
+trait._machine.power=Power Generator
+trait._machine.steam=Heat Exchanger
+tile.crate_tungsten.desc=Used for DFC Crate Recipes, does not have more slots.
+container.dfcEmitter=DFC Booster
+container.dfcReceiver=DFC Absorber
+info.dfc.cooling=Only supports Cryogel$or Perfluoromethyl
+tile.spk_cable.name=DFC Redirection Cable
+item.ams_lens.name=Stabilizer Lens Δ
+nei.dfc.crate=DFC Crate Recipe
+nei.dfc.spark=Spark
+info.dfc.coolant.changed=Changed type to %s!
+hbmfluid.corecomponent=Molten DFC Component
+hbmfluid.pyrogel=Pyrogel
+item.battery_pack.battery_desh.name=Desh Battery
+item.battery_pack.battery_euphemium.name=Euphemium Battery
+item.battery_pack.battery_slop.name=Neoveline Slop Battery
+item.battery_pack.battery_spk.name=Spark Battery
+item.battery_pack.battery_electro.name=Electronium Battery
+item.battery_pack.battery_saturnite.name=Saturnite Battery
+
+tile.meteor_diverter.desc=Diverts meteors away from this block$Placer has to be alive for at least 30 minutes
+tile.meteor_diverter.name=Meteor Protection Beacon
+tile.meteor_diverter.message.active=Active
+tile.meteor_diverter.message.inactive=Placer has to be alive for at least 30 minutes!
+tile.meteor_diverter.message.time=Time until activation: %s
+tile.meteor_diverter.placer=Placer: %s
+
+hbmfluid.cryointer=Interstage Cryogel
