@@ -60,6 +60,10 @@ import com.ntmcursed.controlpanel.nodes.NodeSetVar;
 import com.ntmcursed.controlpanel.types.DataValue;
 import com.ntmcursed.controlpanel.types.DataValueFloat;
 import com.ntmcursed.controlpanel.types.DataValueString;
+import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodCrafting;
+import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodItem;
+import com.ntmcursed.contents.machines.processing.solblaster.recipes.SolBlasterRecipes;
+import com.ntmcursed.contents.potion.LeafiaPotion;
 import com.ntmcursed.dfc.CursedFluids;
 import com.ntmcursed.dfc.DfcCoreState;
 import com.ntmcursed.dfc.DfcRecipes;
@@ -73,6 +77,13 @@ import com.ntmcursed.dfc.tile.TileDfcBase;
 import com.ntmcursed.dfc.tile.TileExchanger;
 import com.ntmcursed.dfc.tile.TilePulser;
 import com.ntmcursed.init.CursedMats;
+import com.ntmcursed.init.Wave1ARegistrar;
+import com.ntmcursed.init.Wave1BRegistrar;
+import com.ntmcursed.init.Wave1CRegistrar;
+import com.ntmcursed.init.Wave1DRegistrar;
+import com.ntmcursed.init.Wave1ERegistrar;
+import com.ntmcursed.init.Wave2ARegistrar;
+import com.ntmcursed.unsorted.fluids.CursedFluidCompat.MSRFuel;
 import com.ntmcursed.net.FxSender;
 import com.ntmcursed.test.ipc.TestIpcProtocol;
 import com.ntmcursed.test.ipc.TestIpcProtocol.TestCommandHandler;
@@ -80,15 +91,19 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.FurnaceRecipes;
 import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
@@ -245,6 +260,20 @@ public final class ServerTestCommands {
 			@Override
 			public JsonObject handle(JsonObject args) {
 				return handleVerifyRecipes();
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("verifyWave1Registries", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleVerifyWave1Registries();
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("placeWave1Showcase", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handlePlaceWave1Showcase(args);
 			}
 		});
 
@@ -1034,36 +1063,10 @@ public final class ServerTestCommands {
 			throw new IllegalArgumentException("Unknown controllable machine type: " + type);
 		}
 
-		int cx = x;
-		int cy = y;
-		int cz = z;
-		if (block instanceof BlockDummyable) {
-			BlockDummyable.safeRem = true;
-			try {
-				EntityPlayerMP placer = findPlayer(args);
-				BlockDummyable dummy = (BlockDummyable) block;
-				world.setBlock(x, y, z, block, 0, 3);
-				if (placer != null) {
-					dummy.onBlockPlacedBy(world, x, y, z, placer, new ItemStack(block));
-				}
-				int[] core = dummy.findCore(world, x, y, z);
-				if (core != null) {
-					cx = core[0];
-					cy = core[1];
-					cz = core[2];
-				}
-			} finally {
-				BlockDummyable.safeRem = false;
-			}
-		} else {
-			world.setBlock(x, y, z, block, 0, 3);
-			if (block instanceof net.minecraft.block.BlockContainer || block instanceof net.minecraft.block.ITileEntityProvider) {
-				EntityPlayerMP placer = findPlayer(args);
-				if (placer != null) {
-					block.onBlockPlacedBy(world, x, y, z, placer, new ItemStack(block));
-				}
-			}
-		}
+		BlockPos corePos = placeBlockOrDummyable(world, findPlayer(args), block, x, y, z, 0);
+		int cx = corePos.getX();
+		int cy = corePos.getY();
+		int cz = corePos.getZ();
 
 		TileEntity te = world.getTileEntity(cx, cy, cz);
 		if (te != null) {
@@ -1075,6 +1078,45 @@ public final class ServerTestCommands {
 		out.addProperty("coreY", cy);
 		out.addProperty("coreZ", cz);
 		return out;
+	}
+
+	private static BlockPos placeBlockOrDummyable(WorldServer world, EntityPlayerMP placer, Block block, int x, int y, int z, int meta) {
+		return placeBlockOrDummyable(world, placer, block, x, y, z, meta, new ItemStack(block));
+	}
+
+	private static BlockPos placeBlockOrDummyable(WorldServer world, EntityPlayerMP placer, Block block, int x, int y, int z, int meta, ItemStack stack) {
+		int cx = x;
+		int cy = y;
+		int cz = z;
+		ItemStack placed = stack != null ? stack : new ItemStack(block);
+		if (block instanceof BlockDummyable) {
+			BlockDummyable.safeRem = true;
+			try {
+				BlockDummyable dummy = (BlockDummyable) block;
+				world.setBlock(x, y, z, block, meta, 3);
+				if (placer != null) {
+					dummy.onBlockPlacedBy(world, x, y, z, placer, placed);
+				}
+				int[] core = dummy.findCore(world, x, y, z);
+				if (core != null) {
+					cx = core[0];
+					cy = core[1];
+					cz = core[2];
+				}
+			} finally {
+				BlockDummyable.safeRem = false;
+			}
+		} else {
+			world.setBlock(x, y, z, block, meta, 3);
+			if (placer != null && (block instanceof net.minecraft.block.BlockContainer || block instanceof net.minecraft.block.ITileEntityProvider)) {
+				block.onBlockPlacedBy(world, x, y, z, placer, placed);
+			}
+			if (meta != 0) {
+				world.setBlockMetadataWithNotify(x, y, z, meta, 3);
+			}
+		}
+		world.markBlockForUpdate(cx, cy, cz);
+		return new BlockPos(cx, cy, cz);
 	}
 
 	private static JsonObject handleInspectTileEntity(JsonObject args) {
@@ -1474,5 +1516,246 @@ public final class ServerTestCommands {
 		if (!map.containsKey(key)) {
 			throw new AssertionError("Missing key '" + key + "' in " + registryName);
 		}
+	}
+
+	private static JsonObject handleVerifyWave1Registries() {
+		Potion[] potions = new Potion[] { LeafiaPotion.skindamage, LeafiaPotion.frigid, LeafiaPotion.overdose };
+		for (int i = 0; i < potions.length; i++) {
+			Potion p = potions[i];
+			if (p == null || p.id <= 0 || p.id >= Potion.potionTypes.length || Potion.potionTypes[p.id] != p) {
+				throw new AssertionError("LeafiaPotion #" + i + " not registered properly: " + p);
+			}
+		}
+
+		Block[] blocks = new Block[] {
+				Wave1ARegistrar.ore_corium_chernobylite, Wave1ARegistrar.ore_corium_zetalite,
+				Wave1BRegistrar.hp_boiler, Wave1BRegistrar.sol_blaster, Wave1BRegistrar.wind_turbine_medium,
+				Wave1BRegistrar.slop_reactor, Wave1BRegistrar.slop_reactor_casing, Wave1BRegistrar.slop_reactor_glass,
+				Wave1BRegistrar.regex_filter,
+				Wave1CRegistrar.rbmk_rod_realersim, Wave1CRegistrar.rbmk_rod_realersim_mod, Wave1CRegistrar.pribris_smoke,
+				Wave1DRegistrar.fluid_duct_gauge_mdl, Wave1DRegistrar.fluid_duct_valve_mdl, Wave1DRegistrar.fluid_duct_valve_mdl_rs,
+				Wave1DRegistrar.amat_duct, Wave1DRegistrar.amat_charger, Wave1DRegistrar.ff_duct, Wave1DRegistrar.ff_pump,
+				Wave1DRegistrar.ff_converter, Wave1DRegistrar.ff_filter, Wave1DRegistrar.ff_duct_solid_shielded, Wave1DRegistrar.ff_tank,
+				Wave1ERegistrar.brick_concrete_dark, Wave1ERegistrar.asphalt_lined, Wave1ERegistrar.mixed_concrete,
+				Wave1ERegistrar.lightUnlit, Wave1ERegistrar.lightLit, Wave1ERegistrar.lightEmitter,
+				Wave1ERegistrar.letter_sign, Wave1ERegistrar.poster_slize, Wave1ERegistrar.catwalk_railing_curved,
+				Wave1ERegistrar.broof, Wave1ERegistrar.sellacity_rack, Wave1ERegistrar.door_fuckoff_block,
+				Wave1ERegistrar.reactor_door, Wave1ERegistrar.crimson_door_small, Wave1ERegistrar.crimson_door_large
+		};
+		for (int i = 0; i < blocks.length; i++) {
+			if (blocks[i] == null || Block.blockRegistry.getNameForObject(blocks[i]) == null) {
+				throw new AssertionError("Wave1 Block #" + i + " null or unregistered: " + blocks[i]);
+			}
+		}
+
+		Item[] items = new Item[] {
+				Wave1ARegistrar.DepletedFuels.waste_u238, Wave1ARegistrar.DepletedFuels.waste_mes,
+				Wave1ARegistrar.DepletedFuels.waste_hes, Wave1ARegistrar.DepletedFuels.waste_sch,
+				Wave1ARegistrar.DepletedFuels.waste_sol,
+				Wave1ARegistrar.dna_felid, Wave1ARegistrar.dna_canid, Wave1ARegistrar.dna_eevee,
+				Wave1ARegistrar.particle_dineutron, Wave1ARegistrar.component_limiter, Wave1ARegistrar.component_emitter,
+				Wave1ARegistrar.pellet_rtg_fissium, Wave1ARegistrar.pellet_rtg_nc279,
+				Wave1ARegistrar.am_rifle_cell_fissite, Wave1ARegistrar.am_rifle_cell_mysticite,
+				Wave1ARegistrar.am_rifle_cell_mysticite_filled,
+				Wave1ARegistrar.particle_taint, Wave1ARegistrar.particle_cloud,
+				Wave1ARegistrar.particle_chydalium, Wave1ARegistrar.particle_absorption,
+				Wave1ARegistrar.grenade_cloud, Wave1ARegistrar.grenade_pink_cloud,
+				Wave1ARegistrar.pill_meltdown,
+				Wave1ARegistrar.blanket_fissite, Wave1ARegistrar.blanket_mysticite,
+				Wave1ARegistrar.blanket_fissite_bundle, Wave1ARegistrar.blanket_mysticite_bundle,
+				Wave1BRegistrar.upgrade_control,
+				Wave1ERegistrar.door_fuckoff,
+				LeafiaRodItem.emptyRodItem
+		};
+		for (int i = 0; i < items.length; i++) {
+			if (items[i] == null || Item.itemRegistry.getNameForObject(items[i]) == null) {
+				throw new AssertionError("Wave1 Item #" + i + " null or unregistered: " + items[i]);
+			}
+		}
+
+		int rodCount = 0;
+		for (Field f : Wave2ARegistrar.LeafiaRods.class.getFields()) {
+			if (Item.class.isAssignableFrom(f.getType())) {
+				Object val;
+				try {
+					val = f.get(null);
+				} catch (IllegalAccessException e) {
+					throw new AssertionError(e);
+				}
+				if (!(val instanceof Item) || Item.itemRegistry.getNameForObject(val) == null) {
+					throw new AssertionError("LeafiaRods." + f.getName() + " missing or unregistered: " + val);
+				}
+				rodCount++;
+			}
+		}
+		if (rodCount < 59 || LeafiaRodItem.fromResourceMap.size() < 59) {
+			throw new AssertionError("Expected >= 59 LeafiaRods, got " + rodCount + " / map=" + LeafiaRodItem.fromResourceMap.size());
+		}
+
+		// Verify SolBlasterRecipes processing (Wave1A items, LeafiaRod decay, radioactive fallback)
+		ItemStack mysticCell = SolBlasterRecipes.processItem(new ItemStack(Wave1ARegistrar.am_rifle_cell_fissite));
+		if (mysticCell == null || mysticCell.getItem() != Wave1ARegistrar.am_rifle_cell_mysticite) {
+			throw new AssertionError("SolBlaster am_rifle_cell_fissite failed: " + mysticCell);
+		}
+		ItemStack mysticBlanket = SolBlasterRecipes.processItem(new ItemStack(Wave1ARegistrar.blanket_fissite));
+		if (mysticBlanket == null || mysticBlanket.getItem() != Wave1ARegistrar.blanket_mysticite) {
+			throw new AssertionError("SolBlaster blanket_fissite failed: " + mysticBlanket);
+		}
+		ItemStack decayedRod = SolBlasterRecipes.processItem(new ItemStack(Wave2ARegistrar.LeafiaRods.leafRodU38));
+		if (decayedRod == null || decayedRod.getItem() == Wave2ARegistrar.LeafiaRods.leafRodU38) {
+			throw new AssertionError("SolBlaster LeafiaRod decay failed: " + decayedRod);
+		}
+		ItemStack radFallback = SolBlasterRecipes.processItem(new ItemStack(Wave1ARegistrar.DepletedFuels.waste_u238));
+		if (radFallback == null || radFallback.getItem() != Item.getItemFromBlock(ModBlocks.sellafield_slaked)) {
+			throw new AssertionError("SolBlaster radioactive fallback failed: " + radFallback);
+		}
+
+		// Verify LeafiaRodCrafting uncrafting rule (< 5% depletion only)
+		boolean foundRodRecipe = false;
+		@SuppressWarnings("unchecked")
+		List<IRecipe> craftingList = CraftingManager.getInstance().getRecipeList();
+		for (IRecipe rec : craftingList) {
+			if (rec instanceof LeafiaRodCrafting) {
+				foundRodRecipe = true;
+				break;
+			}
+		}
+		if (!foundRodRecipe) {
+			throw new AssertionError("LeafiaRodCrafting recipe missing from CraftingManager");
+		}
+		LeafiaRodCrafting rodCrafting = new LeafiaRodCrafting();
+		InventoryCrafting craftInv = new InventoryCrafting(new Container() {
+			@Override
+			public boolean canInteractWith(EntityPlayer player) {
+				return true;
+			}
+		}, 3, 3);
+		LeafiaRodItem u235 = (LeafiaRodItem) Wave2ARegistrar.LeafiaRods.leafRodHEU235;
+		ItemStack freshRod = new ItemStack(u235);
+		craftInv.setInventorySlotContents(0, freshRod);
+		if (!rodCrafting.matches(craftInv, null) || rodCrafting.getCraftingResult(craftInv) == null) {
+			throw new AssertionError("LeafiaRodCrafting failed to uncraft fresh rod");
+		}
+		ItemStack spentRod = new ItemStack(u235);
+		NBTTagCompound spentTag = new NBTTagCompound();
+		spentTag.setDouble("depletion", u235.life * 0.5);
+		spentRod.setTagCompound(spentTag);
+		craftInv.setInventorySlotContents(0, spentRod);
+		if (rodCrafting.matches(craftInv, null) || rodCrafting.getCraftingResult(craftInv) != null) {
+			throw new AssertionError("LeafiaRodCrafting allowed uncrafting depleted rod");
+		}
+
+		JsonObject out = new JsonObject();
+		out.addProperty("potionCount", potions.length);
+		out.addProperty("blockCount", blocks.length);
+		out.addProperty("itemCount", items.length);
+		out.addProperty("rodCount", rodCount);
+		out.addProperty("solBlasterRecipeCount", SolBlasterRecipes.recipes.size());
+		out.addProperty("solBlasterFallbackCount", SolBlasterRecipes.fallback.size());
+		return out;
+	}
+
+	private static JsonObject handlePlaceWave1Showcase(JsonObject args) {
+		JsonObject resetArgs = new JsonObject();
+		resetArgs.addProperty("minX", -28);
+		resetArgs.addProperty("maxX", 28);
+		resetArgs.addProperty("minY", 4);
+		resetArgs.addProperty("maxY", 24);
+		resetArgs.addProperty("floorY", 3);
+		handleResetArena(resetArgs);
+
+		WorldServer world = requireWorld(args);
+		EntityPlayerMP placer = findPlayer(args);
+		if (placer != null) {
+			placer.rotationYaw = 180.0F;
+			placer.rotationPitch = 10.0F;
+		}
+
+		JsonObject coords = new JsonObject();
+		// Multiblocks & doors along z = -10 (spaced by 6 blocks)
+		addCoreCoord(coords, "reactor_door", placeBlockOrDummyable(world, placer, Wave1ERegistrar.reactor_door, -20, 4, -10, 0));
+		addCoreCoord(coords, "sol_blaster", placeBlockOrDummyable(world, placer, Wave1BRegistrar.sol_blaster, -14, 4, -10, 0));
+		addCoreCoord(coords, "hp_boiler", placeBlockOrDummyable(world, placer, Wave1BRegistrar.hp_boiler, -8, 4, -10, 0));
+		addCoreCoord(coords, "wind_turbine_medium", placeBlockOrDummyable(world, placer, Wave1BRegistrar.wind_turbine_medium, -3, 4, -10, 0));
+		addCoreCoord(coords, "ff_tank", placeBlockOrDummyable(world, placer, Wave1DRegistrar.ff_tank, 2, 4, -10, 0));
+		addCoreCoord(coords, "broof", placeBlockOrDummyable(world, placer, Wave1ERegistrar.broof, 8, 4, -10, 0));
+		addCoreCoord(coords, "sellacity_rack", placeBlockOrDummyable(world, placer, Wave1ERegistrar.sellacity_rack, 14, 4, -10, 0));
+		world.setBlock(20, 8, -10, ModBlocks.concrete_smooth, 0, 3);
+		addCoreCoord(coords, "light", placeBlockOrDummyable(world, placer, Wave1ERegistrar.lightUnlit, 20, 7, -10, 0));
+
+		// Machines, RBMK, and fluid/energy networks along z = -2
+		addCoreCoord(coords, "regex_filter", placeBlockOrDummyable(world, placer, Wave1BRegistrar.regex_filter, -6, 4, -2, 0));
+		addCoreCoord(coords, "slop_reactor", placeBlockOrDummyable(world, placer, Wave1BRegistrar.slop_reactor, -4, 4, -2, 0));
+		addCoreCoord(coords, "rbmk_realersim", placeBlockOrDummyable(world, placer, Wave1CRegistrar.rbmk_rod_realersim, -2, 4, -2, 0));
+		addCoreCoord(coords, "rbmk_realersim_mod", placeBlockOrDummyable(world, placer, Wave1CRegistrar.rbmk_rod_realersim_mod, -1, 4, -2, 0));
+		addCoreCoord(coords, "fluid_duct_gauge", placeBlockOrDummyable(world, placer, Wave1DRegistrar.fluid_duct_gauge_mdl, 1, 4, -2, 0));
+		addCoreCoord(coords, "fluid_duct_valve", placeBlockOrDummyable(world, placer, Wave1DRegistrar.fluid_duct_valve_mdl, 2, 4, -2, 0));
+		addCoreCoord(coords, "fluid_duct_valve_rs", placeBlockOrDummyable(world, placer, Wave1DRegistrar.fluid_duct_valve_mdl_rs, 3, 4, -2, 0));
+		addCoreCoord(coords, "amat_duct", placeBlockOrDummyable(world, placer, Wave1DRegistrar.amat_duct, 5, 4, -2, 0));
+		addCoreCoord(coords, "amat_charger", placeBlockOrDummyable(world, placer, Wave1DRegistrar.amat_charger, 6, 4, -2, 0));
+		addCoreCoord(coords, "ff_duct", placeBlockOrDummyable(world, placer, Wave1DRegistrar.ff_duct, 8, 4, -2, 0));
+		addCoreCoord(coords, "ff_pump", placeBlockOrDummyable(world, placer, Wave1DRegistrar.ff_pump, 9, 4, -2, 0));
+		addCoreCoord(coords, "ff_converter", placeBlockOrDummyable(world, placer, Wave1DRegistrar.ff_converter, 10, 4, -2, 0));
+		ItemStack filterStack = new ItemStack(Wave1DRegistrar.ff_filter);
+		NBTTagCompound filterTag = new NBTTagCompound();
+		filterTag.setString("filter", MSRFuel.values()[0].name());
+		filterStack.setTagCompound(filterTag);
+		addCoreCoord(coords, "ff_filter", placeBlockOrDummyable(world, placer, Wave1DRegistrar.ff_filter, 11, 4, -2, 0, filterStack));
+
+		// Building blocks, ores, sign, catwalk, and labelable tungsten crate along z = 2
+		addCoreCoord(coords, "asphalt_lined", placeBlockOrDummyable(world, placer, Wave1ERegistrar.asphalt_lined, -6, 4, 2, 0));
+		addCoreCoord(coords, "mixed_concrete", placeBlockOrDummyable(world, placer, Wave1ERegistrar.mixed_concrete, -4, 4, 2, 0));
+		addCoreCoord(coords, "brick_concrete_dark", placeBlockOrDummyable(world, placer, Wave1ERegistrar.brick_concrete_dark, -2, 4, 2, 0));
+		addCoreCoord(coords, "ore_corium_chernobylite", placeBlockOrDummyable(world, placer, Wave1ARegistrar.ore_corium_chernobylite, 0, 4, 2, 0));
+		addCoreCoord(coords, "ore_corium_zetalite", placeBlockOrDummyable(world, placer, Wave1ARegistrar.ore_corium_zetalite, 1, 4, 2, 0));
+		addCoreCoord(coords, "letter_sign", placeBlockOrDummyable(world, placer, Wave1ERegistrar.letter_sign, 3, 4, 2, 3));
+		addCoreCoord(coords, "catwalk_railing_curved", placeBlockOrDummyable(world, placer, Wave1ERegistrar.catwalk_railing_curved, 5, 4, 2, 0));
+		addCoreCoord(coords, "crate_tungsten", placeBlockOrDummyable(world, placer, ModBlocks.crate_tungsten, 7, 4, 2, 0));
+
+		String[][] expectedTEs = new String[][] {
+				{"reactor_door", "com.ntmcursed.contents.building.doors.special.reactor_door.ReactorDoorTE"},
+				{"sol_blaster", "com.ntmcursed.contents.machines.processing.solblaster.SolBlasterTE"},
+				{"hp_boiler", "com.ntmcursed.contents.machines.heat.hpboiler.HPBoilerTE"},
+				{"wind_turbine_medium", "com.ntmcursed.contents.machines.misc.wind_turbines.medium.WindTurbineMediumTE"},
+				{"ff_tank", "com.ntmcursed.contents.nonmachines.storage.fluid.fftank.FFTankTE"},
+				{"broof", "com.ntmcursed.contents.building.storage.broof.BroofTE"},
+				{"sellacity_rack", "com.ntmcursed.contents.building.storage.rack.RackTE"},
+				{"light", "com.ntmcursed.contents.building.light.LightTE"},
+				{"regex_filter", "com.ntmcursed.contents.miscellanous.regex_filter.pneumatic.RegexFilterTE"},
+				{"slop_reactor", "com.ntmcursed.contents.miscellanous.slop.SlopTE"},
+				{"rbmk_realersim", "com.ntmcursed.contents.machines.reactors.rbmk.columns.realersim.RBMKRealerSimTE"},
+				{"fluid_duct_gauge", "com.ntmcursed.contents.network.fluid.gauges.FluidDuctGaugeTE"},
+				{"fluid_duct_valve", "com.ntmcursed.contents.network.fluid.valves.FluidDuctValveTE"},
+				{"amat_duct", "com.ntmcursed.contents.network.pipe_amat.AmatDuctTE"},
+				{"amat_charger", "com.ntmcursed.contents.network.pipe_amat.charger.AmatDuctChargerTE"},
+				{"ff_duct", "com.ntmcursed.contents.network.ff_duct.FFDuctTE"},
+				{"ff_pump", "com.ntmcursed.contents.network.ff_duct.utility.pump.FFPumpTE"},
+				{"ff_converter", "com.ntmcursed.contents.network.ff_duct.utility.converter.FFConverterTE"},
+				{"ff_filter", "com.ntmcursed.contents.network.ff_duct.utility.filter.FFFilterTE2"},
+				{"asphalt_lined", "com.ntmcursed.contents.building.generic.lined_asphalt.LinedAsphaltTE"},
+				{"mixed_concrete", "com.ntmcursed.contents.building.generic.mixed.MixedConcreteTE"},
+				{"letter_sign", "com.ntmcursed.contents.building.sign.SignTE"}
+		};
+		for (String[] spec : expectedTEs) {
+			JsonObject pos = coords.getAsJsonObject(spec[0]);
+			TileEntity te = world.getTileEntity(pos.get("x").getAsInt(), pos.get("y").getAsInt(), pos.get("z").getAsInt());
+			if (te == null || !spec[1].equals(te.getClass().getName())) {
+				throw new AssertionError("Wave1 showcase TE mismatch for " + spec[0] + ": expected " + spec[1] + " got " + (te != null ? te.getClass().getName() : "null"));
+			}
+			te.updateEntity();
+		}
+
+		JsonObject out = new JsonObject();
+		out.add("coords", coords);
+		out.addProperty("verifiedTeCount", expectedTEs.length);
+		return out;
+	}
+
+	private static void addCoreCoord(JsonObject parent, String key, BlockPos pos) {
+		JsonObject c = new JsonObject();
+		c.addProperty("x", pos.getX());
+		c.addProperty("y", pos.getY());
+		c.addProperty("z", pos.getZ());
+		parent.add(key, c);
 	}
 }

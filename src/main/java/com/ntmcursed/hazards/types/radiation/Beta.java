@@ -6,6 +6,7 @@ import com.hbm.hazard.type.HazardTypeBase;
 import com.hbm.items.ModItems;
 import com.hbm.util.BobMathUtil;
 import com.hbm.util.ContaminationUtil;
+import com.ntmcursed.contents.potion.LeafiaPotion;
 import com.ntmcursed.hazards.types.HazardTypeHelper;
 import com.ntmcursed.hazards.types.LCERad;
 import net.minecraft.entity.EntityLivingBase;
@@ -30,8 +31,11 @@ public class Beta extends HazardTypeBase implements LCERad {
 		} else if (reacher) {
 			adjusted = BobMathUtil.squirt(adjusted * 20.0D) / 20.0D;
 		}
-		int amp = 0;
+		int amp = LeafiaPotion.getSkinDamage(target);
 		float health = target.getHealth() / target.getMaxHealth();
+		if (target.getRNG().nextInt(2000) == 0) {
+			LeafiaPotion.hurtSkin(target, 2);
+		}
 		double factor = amp >= 2 ? (health < 0.5F ? 0.9D : 0.6D) : (amp + 1) * (amp + 1) * 0.01D;
 		ContaminationUtil.contaminate(
 			target,

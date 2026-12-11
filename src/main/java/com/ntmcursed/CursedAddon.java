@@ -47,6 +47,12 @@ public class CursedAddon {
 		CursedFluids.register();
 		CursedBlocks.register();
 		CursedItems.register();
+		com.ntmcursed.init.Wave1ARegistrar.preInit();
+		com.ntmcursed.init.Wave1BRegistrar.preInit();
+		com.ntmcursed.init.Wave1CRegistrar.preInit();
+		com.ntmcursed.init.Wave1DRegistrar.preInit();
+		com.ntmcursed.init.Wave1ERegistrar.preInit();
+		com.ntmcursed.init.Wave2ARegistrar.preInit(event);
 		CursedEntities.register();
 		CursedNet.register();
 		proxy.preInit(event);
@@ -57,6 +63,12 @@ public class CursedAddon {
 		CursedBlocks.registerTileEntities();
 		CursedRecipes.register();
 		CursedRecipes.registerMachineRecipeListener();
+		com.ntmcursed.init.Wave1ARegistrar.init();
+		com.ntmcursed.init.Wave1BRegistrar.init();
+		com.ntmcursed.init.Wave1CRegistrar.init();
+		com.ntmcursed.init.Wave1DRegistrar.init();
+		com.ntmcursed.init.Wave1ERegistrar.init();
+		com.ntmcursed.init.Wave2ARegistrar.init();
 		ControlEvent.init();
 		com.ntmcursed.controlpanel.instruments.AddonControlType.init();
 		com.ntmcursed.controlpanel.instruments.AddonInstrumentRegister.register();
@@ -83,6 +95,12 @@ public class CursedAddon {
 		CursedItems.registerHazards();
 		CursedRecipes.registerLate();
 		ReactorTiers.register();
+		com.ntmcursed.init.Wave1ARegistrar.postInit();
+		com.ntmcursed.init.Wave1BRegistrar.postInit();
+		com.ntmcursed.init.Wave1CRegistrar.postInit();
+		com.ntmcursed.init.Wave1DRegistrar.postInit();
+		com.ntmcursed.init.Wave1ERegistrar.postInit();
+		com.ntmcursed.init.Wave2ARegistrar.postInit();
 		proxy.postInit(event);
 	}
 

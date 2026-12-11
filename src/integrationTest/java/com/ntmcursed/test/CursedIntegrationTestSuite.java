@@ -668,6 +668,111 @@ public class CursedIntegrationTestSuite {
 		}
 	}
 
+	@Test
+	public void test09_Wave1SystemsPotionsMachinesRbmkNetworksBuilding() {
+		JsonObject wave1Reg = cmd("server", "verifyWave1Registries");
+		assertEquals("Expected all 3 Wave1 potions", 3, TestIpcProtocol.getInt(wave1Reg, "potionCount", 0));
+		assertTrue("Expected >= 38 Wave1 blocks", TestIpcProtocol.getInt(wave1Reg, "blockCount", 0) >= 38);
+		assertTrue("Expected >= 29 Wave1 base items", TestIpcProtocol.getInt(wave1Reg, "itemCount", 0) >= 29);
+
+		JsonObject c1Assets = cmd(BOT1, "checkClientAssets");
+		assertTrue("Expected Wave1+ sprites in block atlas > 50, got " + c1Assets,
+				TestIpcProtocol.getInt(c1Assets, "ntmcursedBlockSprites", 0) > 50);
+		assertTrue("Expected Wave1+ sprites in item atlas > 50, got " + c1Assets,
+				TestIpcProtocol.getInt(c1Assets, "ntmcursedItemSprites", 0) > 50);
+		assertEquals(0, TestIpcProtocol.getInt(c1Assets, "glError", -1));
+
+		// Place full Wave 1 showcase in world using TestBot1 as placer
+		JsonObject placeArgs = new JsonObject();
+		placeArgs.addProperty("username", BOT1_USER);
+		JsonObject showcase = cmd("server", "placeWave1Showcase", placeArgs);
+		assertTrue("Expected >= 20 verified Wave1 TileEntities",
+				TestIpcProtocol.getInt(showcase, "verifiedTeCount", 0) >= 20);
+		JsonObject coords = showcase.getAsJsonObject("coords");
+
+		waitServerTicks(10);
+		setBotCamera(BOT1, BOT1_USER, 0.5, 9.5, 9.0, 0.5, 5.0, -6.0);
+		waitClientTicks(BOT1, 8);
+		waitClientFrames(BOT1, 8);
+		captureScreenshot(BOT1, "test09_wave1_showcase");
+
+		// Close-up view of front row ducts/RBMK/Slop/building/sign/catwalk
+		setBotCamera(BOT1, BOT1_USER, 2.5, 6.2, 5.2, 1.5, 4.5, -1.5);
+		waitClientTicks(BOT1, 6);
+		waitClientFrames(BOT1, 6);
+		captureScreenshot(BOT1, "test09_wave1_frontrow");
+
+		// Open and cleanly close Wave 1 machine & crate label GUIs
+		giveItem(BOT1_USER, "minecraft:stone", 1, 0, 1);
+		selectHotbarSlot(BOT1, 1);
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "regex_filter",
+				"com.ntmcursed.contents.miscellanous.regex_filter.pneumatic.container.RegexFilterGUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "sol_blaster",
+				"com.ntmcursed.contents.machines.processing.solblaster.container.SolBlasterGUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "hp_boiler",
+				"com.ntmcursed.contents.machines.heat.hpboiler.container.HPBoilerGUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "broof",
+				"com.ntmcursed.contents.building.storage.broof.container.BroofGUI");
+
+		// Test screwdriver right-click on tungsten crate for CrateLabelGUI
+		giveItem(BOT1_USER, "hbm:screwdriver", 1, 0, 0);
+		selectHotbarSlot(BOT1, 0);
+		waitClientTicks(BOT1, 2);
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "crate_tungsten",
+				"com.ntmcursed.contents.nonmachines.storage.items.CrateLabelGUI");
+
+		assertZeroClientErrors(BOT1);
+		assertZeroClientErrors(BOT2);
+	}
+
+	@Test
+	public void test10_Wave1RodsAndNeiHandlers() {
+		JsonObject wave1Reg = cmd("server", "verifyWave1Registries");
+		assertTrue("Expected >= 59 registered LeafiaRods, got " + wave1Reg,
+				TestIpcProtocol.getInt(wave1Reg, "rodCount", 0) >= 59);
+		assertTrue("Expected SolBlaster recipes >= 9, got " + wave1Reg,
+				TestIpcProtocol.getInt(wave1Reg, "solBlasterRecipeCount", 0) >= 9);
+		assertTrue("Expected SolBlaster fallback recipes >= 5, got " + wave1Reg,
+				TestIpcProtocol.getInt(wave1Reg, "solBlasterFallbackCount", 0) >= 5);
+
+		for (String handler : new String[] { "solblaster", "rodCrafting", "rodDecay" }) {
+			JsonObject args = new JsonObject();
+			args.addProperty("handler", handler);
+			JsonObject res = cmd(BOT1, "checkNeiRecipeHandler", args);
+			assertTrue("NEI handler " + handler + " returned no recipes: " + res,
+					TestIpcProtocol.getInt(res, "numRecipes", 0) > 0);
+			assertEquals("GL error in NEI handler " + handler, 0, TestIpcProtocol.getInt(res, "glError", -1));
+		}
+
+		assertZeroClientErrors(BOT1);
+	}
+
+	private static void verifyOpenAndCloseGui(String bot, String username, JsonObject coords, String key, String expectedGuiClass) {
+		JsonObject c = coords.getAsJsonObject(key);
+		int x = c.get("x").getAsInt();
+		int y = c.get("y").getAsInt();
+		int z = c.get("z").getAsInt();
+
+		setBotCamera(bot, username, x + 0.5D, y + 1.2D, z + 2.5D, x + 0.5D, y + 0.5D, z + 0.5D);
+		waitServerTicks(2);
+		waitClientTicks(bot, 3);
+
+		JsonObject rc = coordsObj(x, y, z);
+		rc.addProperty("side", 3);
+		cmd(bot, "rightClickTarget", rc);
+		waitServerTicks(3);
+		waitClientTicks(bot, 4);
+
+		JsonObject ping = cmd(bot, "ping");
+		assertEquals("Expected GUI for " + key, expectedGuiClass, TestIpcProtocol.getString(ping, "screen", "none"));
+
+		cmd(bot, "guiClose");
+		waitServerTicks(2);
+		waitClientTicks(bot, 2);
+		JsonObject afterClose = cmd(bot, "ping");
+		assertEquals("GUI did not close for " + key, "none", TestIpcProtocol.getString(afterClose, "screen", "none"));
+	}
+
 	// ---------------------------------------------------------------------
 	// Helpers
 	// ---------------------------------------------------------------------

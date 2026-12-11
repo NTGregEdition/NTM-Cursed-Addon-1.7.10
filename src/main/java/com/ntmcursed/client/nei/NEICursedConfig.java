@@ -10,6 +10,8 @@ public class NEICursedConfig implements IConfigureNEI {
 	@Override
 	public void loadConfig() {
 		NEIConfig.registerHandler(new DfcCrateRecipeHandler());
+		com.ntmcursed.init.Wave1BRegistrar.registerNEI();
+		com.ntmcursed.init.Wave2ARegistrar.registerNEI();
 	}
 
 	@Override

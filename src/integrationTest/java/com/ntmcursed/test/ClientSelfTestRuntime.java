@@ -5,7 +5,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.hbm.blocks.ModBlocks;
+import codechicken.nei.recipe.TemplateRecipeHandler;
 import com.ntmcursed.client.nei.DfcCrateRecipeHandler;
+import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodCraftingNEIHandler;
+import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodDecayNEIHandler;
+import com.ntmcursed.contents.machines.processing.solblaster.recipes.SolBlasterNEIHandler;
 import com.ntmcursed.client.render.DfcModels;
 import com.ntmcursed.controlpanel.ContainerControlEdit;
 import com.ntmcursed.controlpanel.ContainerControlEdit.SlotDisableable;
@@ -277,7 +281,7 @@ public final class ClientSelfTestRuntime {
 		CursedSelfTestMod.registerClientHandler("checkNeiRecipeHandler", new TestCommandHandler() {
 			@Override
 			public JsonObject handle(JsonObject args) {
-				return handleCheckNeiRecipeHandler();
+				return handleCheckNeiRecipeHandler(args);
 			}
 		});
 
@@ -566,15 +570,26 @@ public final class ClientSelfTestRuntime {
 		TextureAtlasSprite missing = (TextureAtlasSprite) missingField.get(map);
 
 		int count = 0;
+		List<String> missingSprites = new ArrayList<String>();
 		for (Map.Entry<?, ?> entry : registered.entrySet()) {
 			String name = String.valueOf(entry.getKey());
 			if (name.startsWith("ntmcursed:")) {
 				count++;
 				Object val = uploaded != null ? uploaded.get(name) : entry.getValue();
 				if (val == null || val == missing) {
-					throw new AssertionError("Missing sprite in " + atlasName + " atlas: " + name);
+					missingSprites.add(name);
+				}
+			} else if (name.contains("MISSING_ICON_BLOCK_") || name.contains("MISSING_ICON_ITEM_")) {
+				// Flag any newly-registered Wave1/addon block/item without an icon
+				if (name.contains("hp_boiler") || name.contains("sol_blaster") || name.contains("wind_turbine")
+						|| name.contains("slop_") || name.contains("regex_") || name.contains("rbmk_")
+						|| name.contains("ff_") || name.contains("amat_") || name.contains("leafia")) {
+					missingSprites.add(name);
 				}
 			}
+		}
+		if (!missingSprites.isEmpty()) {
+			throw new AssertionError("Missing sprites in " + atlasName + " atlas (" + missingSprites.size() + "): " + missingSprites);
 		}
 		return count;
 	}
@@ -1074,19 +1089,44 @@ public final class ClientSelfTestRuntime {
 		return out;
 	}
 
-	private static JsonObject handleCheckNeiRecipeHandler() {
-		DfcCrateRecipeHandler handler = new DfcCrateRecipeHandler();
-		handler.loadCraftingRecipes("ntmDfcCrate");
-		int numRecipes = handler.arecipes.size();
-		if (numRecipes < 20) {
-			throw new AssertionError("DfcCrateRecipeHandler loaded too few recipes: " + numRecipes);
+	private static JsonObject handleCheckNeiRecipeHandler(JsonObject args) {
+		String kind = TestIpcProtocol.getString(args, "handler", "dfc");
+		TemplateRecipeHandler handler;
+		String key;
+		int minRecipes;
+		if ("dfc".equals(kind)) {
+			handler = new DfcCrateRecipeHandler();
+			key = "ntmDfcCrate";
+			minRecipes = 20;
+		} else if ("solblaster".equals(kind)) {
+			handler = new SolBlasterNEIHandler();
+			key = SolBlasterNEIHandler.KEY;
+			minRecipes = 5;
+		} else if ("rodCrafting".equals(kind)) {
+			handler = new LeafiaRodCraftingNEIHandler();
+			key = LeafiaRodCraftingNEIHandler.KEY;
+			minRecipes = 20;
+		} else if ("rodDecay".equals(kind)) {
+			handler = new LeafiaRodDecayNEIHandler();
+			key = LeafiaRodDecayNEIHandler.KEY;
+			minRecipes = 10;
+		} else {
+			throw new IllegalArgumentException("Unknown NEI handler kind: " + kind);
 		}
 
-		DfcCrateRecipeHandler usageHandler = new DfcCrateRecipeHandler();
-		usageHandler.loadUsageRecipes(new ItemStack(ModBlocks.crate_tungsten));
-		int crateUsages = usageHandler.arecipes.size();
-		if (crateUsages != numRecipes) {
-			throw new AssertionError("DfcCrateRecipeHandler crate usage count mismatch: " + crateUsages + " != " + numRecipes);
+		handler.loadCraftingRecipes(key);
+		int numRecipes = handler.arecipes.size();
+		if (numRecipes < minRecipes) {
+			throw new AssertionError(kind + " NEI handler loaded too few recipes: " + numRecipes + " < " + minRecipes);
+		}
+
+		if ("dfc".equals(kind)) {
+			DfcCrateRecipeHandler usageHandler = new DfcCrateRecipeHandler();
+			usageHandler.loadUsageRecipes(new ItemStack(ModBlocks.crate_tungsten));
+			int crateUsages = usageHandler.arecipes.size();
+			if (crateUsages != numRecipes) {
+				throw new AssertionError("DfcCrateRecipeHandler crate usage count mismatch: " + crateUsages + " != " + numRecipes);
+			}
 		}
 
 		// Exercise real GL draw methods on recipe 0
@@ -1094,10 +1134,11 @@ public final class ClientSelfTestRuntime {
 		handler.drawExtras(0);
 		int glErr = GL11.glGetError();
 		if (glErr != GL11.GL_NO_ERROR) {
-			throw new AssertionError("GL error in DfcCrateRecipeHandler draw: 0x" + Integer.toHexString(glErr));
+			throw new AssertionError("GL error in " + kind + " NEI handler draw: 0x" + Integer.toHexString(glErr));
 		}
 
 		JsonObject out = new JsonObject();
+		out.addProperty("handler", kind);
 		out.addProperty("recipeName", handler.getRecipeName());
 		out.addProperty("overlayIdentifier", handler.getOverlayIdentifier());
 		out.addProperty("numRecipes", numRecipes);

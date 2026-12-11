@@ -75,6 +75,12 @@ public class ClientProxy extends CommonProxy {
 		com.ntmcursed.controlpanel.addon.AddonNodesRegister.registerClient();
 		com.ntmcursed.controlpanel.GuiControlEdit.EXTRA_HOOKS.add(new com.ntmcursed.controlpanel.ic10.IC10GuiHook());
 		CursedRenderers.register();
+		com.ntmcursed.init.Wave1ARegistrar.initClient();
+		com.ntmcursed.init.Wave1BRegistrar.initClient();
+		com.ntmcursed.init.Wave1CRegistrar.initClient();
+		com.ntmcursed.init.Wave1DRegistrar.initClient();
+		com.ntmcursed.init.Wave1ERegistrar.initClient();
+		com.ntmcursed.init.Wave2ARegistrar.initClient();
 		CursedFxClient.register();
 		LeafiaKeybinds.register();
 		LeafiaClientListener.register();
