@@ -211,7 +211,8 @@ public final class HeadlessProcessRunner implements Closeable {
 
 		List<String> cmd = new ArrayList<String>();
 		cmd.add(javaBin);
-		cmd.add("-Xmx1536m");
+		cmd.add("-Xms128m");
+		cmd.add("-Xmx768m");
 		cmd.add("-Djava.awt.headless=true");
 		cmd.add("-Dntmcursed.selftest.role=server");
 		cmd.add("-Dntmcursed.selftest.participant=server");
@@ -269,7 +270,8 @@ public final class HeadlessProcessRunner implements Closeable {
 
 		List<String> cmd = new ArrayList<String>();
 		cmd.add(javaBin);
-		cmd.add("-Xmx1536m");
+		cmd.add("-Xms128m");
+		cmd.add("-Xmx1024m");
 		cmd.add("-Dapple.awt.UIElement=true");
 		cmd.add("-Dorg.lwjgl.opengl.Display.allowSoftwareOpenGL=true");
 		cmd.add("-Dntmcursed.selftest.role=" + role);

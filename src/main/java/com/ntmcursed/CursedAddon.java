@@ -47,14 +47,19 @@ public class CursedAddon {
 		CursedFluids.register();
 		CursedBlocks.register();
 		CursedItems.register();
+		CursedEntities.register();
+		CursedNet.register();
 		com.ntmcursed.init.Wave1ARegistrar.preInit();
 		com.ntmcursed.init.Wave1BRegistrar.preInit();
 		com.ntmcursed.init.Wave1CRegistrar.preInit();
 		com.ntmcursed.init.Wave1DRegistrar.preInit();
 		com.ntmcursed.init.Wave1ERegistrar.preInit();
 		com.ntmcursed.init.Wave2ARegistrar.preInit(event);
-		CursedEntities.register();
-		CursedNet.register();
+		com.ntmcursed.init.Wave2ZirnoxRegistrar.preInit();
+		com.ntmcursed.init.Wave2PwrCoreRegistrar.preInit();
+		com.ntmcursed.init.Wave2PwrUiRegistrar.preInit();
+		com.ntmcursed.init.Wave3LftrRegistrar.preInit();
+		com.ntmcursed.init.Wave2BombsRegistrar.preInit();
 		proxy.preInit(event);
 	}
 
@@ -69,6 +74,12 @@ public class CursedAddon {
 		com.ntmcursed.init.Wave1DRegistrar.init();
 		com.ntmcursed.init.Wave1ERegistrar.init();
 		com.ntmcursed.init.Wave2ARegistrar.init();
+		com.ntmcursed.init.Wave2ZirnoxRegistrar.init();
+		com.ntmcursed.init.Wave2PwrCoreRegistrar.init();
+		com.ntmcursed.init.Wave2PwrUiRegistrar.init();
+		com.ntmcursed.init.Wave3LftrRegistrar.init();
+		com.ntmcursed.init.Wave2BombsRegistrar.init();
+		com.ntmcursed.init.Wave2RecipesRegistrar.registerRecipes();
 		ControlEvent.init();
 		com.ntmcursed.controlpanel.instruments.AddonControlType.init();
 		com.ntmcursed.controlpanel.instruments.AddonInstrumentRegister.register();
@@ -101,6 +112,12 @@ public class CursedAddon {
 		com.ntmcursed.init.Wave1DRegistrar.postInit();
 		com.ntmcursed.init.Wave1ERegistrar.postInit();
 		com.ntmcursed.init.Wave2ARegistrar.postInit();
+		com.ntmcursed.init.Wave2ZirnoxRegistrar.postInit();
+		com.ntmcursed.init.Wave2PwrCoreRegistrar.postInit();
+		com.ntmcursed.init.Wave2PwrUiRegistrar.postInit();
+		com.ntmcursed.init.Wave3LftrRegistrar.postInit();
+		com.ntmcursed.init.Wave2BombsRegistrar.postInit();
+		com.ntmcursed.init.Wave2RecipesRegistrar.registerRecipes();
 		proxy.postInit(event);
 	}
 

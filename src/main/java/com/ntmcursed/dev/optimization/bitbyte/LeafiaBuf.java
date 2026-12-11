@@ -340,7 +340,9 @@ public class LeafiaBuf extends BitByteBuf {
 				return CompressedStreamTools.func_152456_a(new LeafiaBufInputStream(this), new NBTSizeTracker(2097152L));
 			} catch (IOException ioexception) {
 				throw new EncoderException(ioexception);
-			} catch (NullPointerException ignored) {
+			} catch (NullPointerException e) {
+				System.err.println("[ntmcursed] LeafiaBuf.readNBT failed with NullPointerException:");
+				e.printStackTrace();
 			}
 		}
 		return null;

@@ -10,6 +10,7 @@ import com.ntmcursed.client.nei.DfcCrateRecipeHandler;
 import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodCraftingNEIHandler;
 import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodDecayNEIHandler;
 import com.ntmcursed.contents.machines.processing.solblaster.recipes.SolBlasterNEIHandler;
+import com.ntmcursed.contents.machines.reactors.lftr.processing.separator.recipes.SaltSeparatorNEIHandler;
 import com.ntmcursed.client.render.DfcModels;
 import com.ntmcursed.controlpanel.ContainerControlEdit;
 import com.ntmcursed.controlpanel.ContainerControlEdit.SlotDisableable;
@@ -150,6 +151,9 @@ public final class ClientSelfTestRuntime {
 				out.addProperty("frameCounter", frameCounter);
 				out.addProperty("inWorld", mc != null && mc.theWorld != null && mc.thePlayer != null);
 				out.addProperty("screen", mc != null && mc.currentScreen != null ? mc.currentScreen.getClass().getName() : "none");
+				Runtime rt = Runtime.getRuntime();
+				out.addProperty("usedHeapMb", (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L));
+				out.addProperty("maxHeapMb", rt.maxMemory() / (1024L * 1024L));
 				return out;
 			}
 		});
@@ -1110,6 +1114,10 @@ public final class ClientSelfTestRuntime {
 			handler = new LeafiaRodDecayNEIHandler();
 			key = LeafiaRodDecayNEIHandler.KEY;
 			minRecipes = 10;
+		} else if ("saltSeparator".equals(kind)) {
+			handler = new SaltSeparatorNEIHandler();
+			key = SaltSeparatorNEIHandler.KEY;
+			minRecipes = 1;
 		} else {
 			throw new IllegalArgumentException("Unknown NEI handler kind: " + kind);
 		}

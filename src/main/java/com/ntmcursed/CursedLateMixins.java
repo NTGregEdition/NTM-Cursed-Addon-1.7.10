@@ -94,8 +94,39 @@ public class CursedLateMixins implements ILateMixinLoader {
 				"rods.MixinContainerMachineDiFurnaceRTG",
 				"rods.MixinTileEntityReactorResearch",
 				"rods.MixinContainerReactorResearch",
-				"rods.MixinTileEntityWasteDrum"
+				"rods.MixinTileEntityWasteDrum",
+				// Wave 2A/2B ZIRNOX & PWR
+				"zirnox.MixinTileEntityReactorZirnox2",
+				"pwr.MixinBunkerComponentsPowerRoom",
+				"pwr.MixinHbmChestContents",
+				"pwr.MixinItemPool",
+				"pwr.MixinHbmWorldGen",
+				"pwr.MixinNTMWorldGenerator",
+				// Wave 2D Bombs, Effects & World Hazards
+				"bombs.MixinBalefire",
+				"bombs.MixinBlockGasExplosive",
+				"bombs.MixinBlockGasRadon",
+				"bombs.MixinCoriumFinite",
+				"bombs.MixinEntityCloudFleija",
+				"bombs.MixinEntityCloudFleijaRainbow",
+				"bombs.MixinEntityFalloutRain",
+				"bombs.MixinEntityNukeExplosionMK3",
+				"bombs.MixinEntityNukeExplosionMK5",
+				"bombs.MixinEntityNukeTorex",
+				"bombs.MixinExplosionBalefire",
+				"bombs.MixinExplosionNukeGeneric",
+				"bombs.MixinExplosionNukeRayBatched",
+				"bombs.MixinExplosionNukeRayParallelized",
+				"bombs.MixinExplosionSolinium",
+				"bombs.MixinHazardTypeHot",
+				"bombs.MixinImpactWorldHandler",
+				"bombs.MixinLandmine",
+				"bombs.MixinTileEntityLandmine",
+				"bombs.MixinTomSaveData"
 		));
+		if (loadedMods.contains("OpenComputers")) {
+			list.add("zirnox.MixinTileEntityReactorZirnoxOC");
+		}
 		if (FMLLaunchHandler.side().isClient()) {
 			list.add("wave1b.MixinRenderChemicalPlantFirestorm");
 			list.add("rbmk.MixinGUIRBMKConsole");
@@ -106,6 +137,11 @@ public class CursedLateMixins implements ILateMixinLoader {
 			list.add("network.MixinItemFluidIcon");
 			list.add("network.MixinTESirenPacketHandler");
 			list.add("rods.MixinGUIMachineDiFurnaceRTG");
+			list.add("zirnox.MixinTileEntityReactorZirnoxClient");
+			list.add("bombs.MixinBlockSellafieldSlakedClient");
+			list.add("bombs.MixinCoriumBlockClient");
+			list.add("bombs.MixinCoriumFiniteClient");
+			list.add("bombs.MixinRenderTorexClient");
 		}
 		return list;
 	}

@@ -39,21 +39,16 @@ public class CursedIntegrationTestSuite {
 
 		runner.startDedicatedServer();
 		runner.startDedicatedClient(1, BOT1_USER);
-		runner.startDedicatedClient(2, BOT2_USER);
 
-		// Give server/clients a moment to stabilize world chunks and player joins
+		// Give server/client a moment to stabilize world chunks and player join
 		waitServerTicks(10);
 		waitClientTicks(BOT1, 10);
-		waitClientTicks(BOT2, 10);
 		waitClientFrames(BOT1, 5);
-		waitClientFrames(BOT2, 5);
 
 		JsonObject sPing = cmd("server", "ping");
 		assertTrue("Server ping failed", TestIpcProtocol.getBoolean(sPing, "ok", false));
 		JsonObject c1Ping = cmd(BOT1, "ping");
 		assertTrue("Bot1 not in world", TestIpcProtocol.getBoolean(c1Ping, "inWorld", false));
-		JsonObject c2Ping = cmd(BOT2, "ping");
-		assertTrue("Bot2 not in world", TestIpcProtocol.getBoolean(c2Ping, "inWorld", false));
 	}
 
 	@After
@@ -118,11 +113,9 @@ public class CursedIntegrationTestSuite {
 		assertTrue("Expected ntmcursed item sprites > 0", TestIpcProtocol.getInt(c1Assets, "ntmcursedItemSprites", 0) > 0);
 		assertEquals(0, TestIpcProtocol.getInt(c1Assets, "glError", -1));
 
-		JsonObject c2Assets = cmd(BOT2, "checkClientAssets");
-		assertEquals(0, TestIpcProtocol.getInt(c2Assets, "glError", -1));
-
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
 		assertZeroClientErrors(BOT1);
-		assertZeroClientErrors(BOT2);
 	}
 
 	@Test
@@ -429,7 +422,7 @@ public class CursedIntegrationTestSuite {
 	}
 
 	@Test
-	public void test05_MultiClientReplicationAndMachineControl() {
+	public void test05_MultiClientReplicationAndMachineControl() throws Exception {
 		resetArena();
 
 		// Place mixed-in HBM machines on Server
@@ -481,49 +474,65 @@ public class CursedIntegrationTestSuite {
 
 		waitServerTicks(8);
 		waitClientTicks(BOT1, 8);
-		waitClientTicks(BOT2, 8);
 
-		// Position Bot2 watching the shared panel + siren + door, capture baseline
-		teleportPlayer(BOT2_USER, 2.5, 5.5, 3.5, 180.0, 20.0);
-		setBotCamera(BOT2, BOT2_USER, 2.5, 7.1, 3.5, 1.0, 4.8, -1.5);
-		waitClientFrames(BOT2, 8);
-		captureScreenshot(BOT2, "test05_bot2_before");
+		// Launch Bot2 transiently so we keep baseline cluster RAM low
+		runner.startDedicatedClient(2, BOT2_USER);
+		try {
+			waitClientTicks(BOT2, 10);
+			waitClientFrames(BOT2, 5);
+			JsonObject c2Ping = cmd(BOT2, "ping");
+			assertTrue("Bot2 not in world", TestIpcProtocol.getBoolean(c2Ping, "inWorld", false));
+			assertZeroClientErrors(BOT2);
 
-		// Position Bot1 with empty hand aiming at LargeSwitch on shared panel
-		selectHotbarSlot(BOT1, 1);
-		teleportPlayer(BOT1_USER, 0.25, 6.0, 1.4, 180.0, 45.0);
-		JsonObject aim = aimAtControl(BOT1, 0, 5, 0, 0, 0.25, 6.8, 1.4);
-		assertEquals(0, TestIpcProtocol.getInt(aim, "selectedControlIndex", -1));
-		cmd(BOT1, "rightClickTarget", coordsObj(0, 5, 0));
+			// Position Bot2 watching the shared panel + siren + door, capture baseline
+			teleportPlayer(BOT2_USER, 2.5, 5.5, 3.5, 180.0, 20.0);
+			setBotCamera(BOT2, BOT2_USER, 2.5, 7.1, 3.5, 1.0, 4.8, -1.5);
+			waitClientFrames(BOT2, 8);
+			captureScreenshot(BOT2, "test05_bot2_before");
 
-		// Also dispatch control events to the remaining mixed-in HBM machines
-		sendControlEvent(2, 4, -3, "setIOMode", varFloat("mode", 2.0f));
-		sendControlEvent(batX, batY, batZ, "setIOMode", varFloat("mode", 1.0f));
-		sendControlEvent(5, 4, -3, "set_pump_buffer", varFloat("size", 420.0f));
-		sendControlEvent(doorX, doorY, doorZ, "door_toggle", varFloat("passcode", 0.0f));
+			// Position Bot1 with empty hand aiming at LargeSwitch on shared panel
+			selectHotbarSlot(BOT1, 1);
+			teleportPlayer(BOT1_USER, 0.25, 6.0, 1.4, 180.0, 45.0);
+			JsonObject aim = aimAtControl(BOT1, 0, 5, 0, 0, 0.25, 6.8, 1.4);
+			assertEquals(0, TestIpcProtocol.getInt(aim, "selectedControlIndex", -1));
+			cmd(BOT1, "rightClickTarget", coordsObj(0, 5, 0));
 
-		waitServerTicks(12);
-		waitClientTicks(BOT1, 10);
-		waitClientTicks(BOT2, 10);
-		waitClientFrames(BOT2, 8);
+			// Also dispatch control events to the remaining mixed-in HBM machines
+			sendControlEvent(2, 4, -3, "setIOMode", varFloat("mode", 2.0f));
+			sendControlEvent(batX, batY, batZ, "setIOMode", varFloat("mode", 1.0f));
+			sendControlEvent(5, 4, -3, "set_pump_buffer", varFloat("size", 420.0f));
+			sendControlEvent(doorX, doorY, doorZ, "door_toggle", varFloat("passcode", 0.0f));
 
-		// Assert mixed-in server states mutated
-		assertEquals(2, TestIpcProtocol.getInt(inspectTile(2, 4, -3), "barrelMode", -1));
-		assertEquals(1, TestIpcProtocol.getInt(inspectTile(batX, batY, batZ), "batteryRedLow", -1));
-		assertEquals(420, TestIpcProtocol.getInt(inspectTile(5, 4, -3), "pumpBufferSize", -1));
-		assertNotEquals("Office door should leave closed state (0) after door_toggle",
-				0, TestIpcProtocol.getInt(inspectTile(doorX, doorY, doorZ), "doorState", 0));
-		assertTrue("Siren ntmcursed$ctrlActive must become true",
-				TestIpcProtocol.getBoolean(inspectTile(0, 4, -3), "sirenCtrlActive", false));
+			waitServerTicks(12);
+			waitClientTicks(BOT1, 10);
+			waitClientTicks(BOT2, 10);
+			waitClientFrames(BOT2, 8);
 
-		// Assert Bot2 received replicated panel state from Bot1's click and renders without errors
-		JsonObject bot2Panel = cmd(BOT2, "inspectClientControlPanel", coordsObj(0, 5, 0));
-		double bot2SwPos = bot2Panel.getAsJsonArray("controls").get(0).getAsJsonObject().getAsJsonObject("vars").get("position").getAsDouble();
-		assertEquals("Bot2 must observe replicated LargeSwitch position=100 from Bot1", 100.0, bot2SwPos, 0.01);
+			// Assert mixed-in server states mutated
+			assertEquals(2, TestIpcProtocol.getInt(inspectTile(2, 4, -3), "barrelMode", -1));
+			assertEquals(1, TestIpcProtocol.getInt(inspectTile(batX, batY, batZ), "batteryRedLow", -1));
+			assertEquals(420, TestIpcProtocol.getInt(inspectTile(5, 4, -3), "pumpBufferSize", -1));
+			assertNotEquals("Office door should leave closed state (0) after door_toggle",
+					0, TestIpcProtocol.getInt(inspectTile(doorX, doorY, doorZ), "doorState", 0));
+			assertTrue("Siren ntmcursed$ctrlActive must become true",
+					TestIpcProtocol.getBoolean(inspectTile(0, 4, -3), "sirenCtrlActive", false));
 
-		captureScreenshot(BOT2, "test05_bot2_after");
-		assertZeroClientErrors(BOT1);
-		assertZeroClientErrors(BOT2);
+			// Assert Bot2 received replicated panel state from Bot1's click and renders without errors
+			JsonObject bot2Panel = cmd(BOT2, "inspectClientControlPanel", coordsObj(0, 5, 0));
+			double bot2SwPos = bot2Panel.getAsJsonArray("controls").get(0).getAsJsonObject().getAsJsonObject("vars").get("position").getAsDouble();
+			assertEquals("Bot2 must observe replicated LargeSwitch position=100 from Bot1", 100.0, bot2SwPos, 0.01);
+
+			captureScreenshot(BOT2, "test05_bot2_after");
+			assertZeroClientErrors(BOT1);
+			assertZeroClientErrors(BOT2);
+			int bot2Exit = runner.stopParticipantGracefully(BOT2, HeadlessProcessRunner.SHUTDOWN_TIMEOUT_MS);
+			assertEquals("Bot2 exited non-zero", 0, bot2Exit);
+		} finally {
+			try {
+				runner.stopParticipantGracefully(BOT2, HeadlessProcessRunner.SHUTDOWN_TIMEOUT_MS);
+			} catch (Throwable ignored) {
+			}
+		}
 	}
 
 	@Test
@@ -614,7 +623,14 @@ public class CursedIntegrationTestSuite {
 	}
 
 	@Test
-	public void test08_IntegratedServerSingleplayerSmoke() throws Exception {
+	public void test99_IntegratedServerSingleplayerSmoke() throws Exception {
+		// Stop the shared dedicated server + Bot1 first so only one server runs at a time
+		assertZeroClientErrors(BOT1);
+		assertEquals("Bot1 exited non-zero before SP test", 0,
+				runner.stopParticipantGracefully(BOT1, HeadlessProcessRunner.SHUTDOWN_TIMEOUT_MS));
+		assertEquals("Server exited non-zero before SP test", 0,
+				runner.stopParticipantGracefully("server", HeadlessProcessRunner.SHUTDOWN_TIMEOUT_MS));
+
 		ManagedProcess sp = runner.startIntegratedClient("TestSP");
 		assertNotNull(sp);
 		try {
@@ -722,7 +738,6 @@ public class CursedIntegrationTestSuite {
 				"com.ntmcursed.contents.nonmachines.storage.items.CrateLabelGUI");
 
 		assertZeroClientErrors(BOT1);
-		assertZeroClientErrors(BOT2);
 	}
 
 	@Test
@@ -747,13 +762,85 @@ public class CursedIntegrationTestSuite {
 		assertZeroClientErrors(BOT1);
 	}
 
+	@Test
+	public void test11_Wave2ZirnoxPwrAndLftr() {
+		JsonObject wave2Reg = cmd("server", "verifyWave2Registries");
+		assertTrue("Expected >= 44 Wave2 blocks, got " + wave2Reg,
+				TestIpcProtocol.getInt(wave2Reg, "blockCount", 0) >= 44);
+		assertEquals("Expected 3 Wave2 debris items", 3, TestIpcProtocol.getInt(wave2Reg, "itemCount", 0));
+		assertEquals("Expected 4 Wave2 entity classes", 4, TestIpcProtocol.getInt(wave2Reg, "entityCount", 0));
+
+		JsonObject c1Assets = cmd(BOT1, "checkClientAssets");
+		assertEquals("checkClientAssets reported GL error after Wave2", 0, TestIpcProtocol.getInt(c1Assets, "glError", -1));
+
+		JsonObject showcase = cmd("server", "placeWave2Showcase");
+		assertTrue("Expected >= 14 verified Wave2 TEs, got " + showcase,
+				TestIpcProtocol.getInt(showcase, "verifiedTeCount", 0) >= 14);
+		JsonObject coords = showcase.getAsJsonObject("coords");
+
+		waitServerTicks(8);
+		waitClientTicks(BOT1, 8);
+
+		teleportPlayer(BOT1_USER, 0.0, 7.0, 2.0, 180.0, 18.0);
+		setBotCamera(BOT1, BOT1_USER, 0.0, 8.2, 2.5, 0.0, 5.2, -10.0);
+		waitClientFrames(BOT1, 10);
+		captureScreenshot(BOT1, "test11_wave2_reactors");
+
+		// Open & close Wave 2 GUIs with empty hand (slot 2 is empty)
+		selectHotbarSlot(BOT1, 2);
+		waitClientTicks(BOT1, 2);
+
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "heater_rt",
+				"com.ntmcursed.contents.machines.heat.rtheater.container.HeaterRTGUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "lwr_terminal",
+				"com.ntmcursed.contents.machines.reactors.pwr.container.PWRTerminalUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, coords, "salt_separator",
+				"com.ntmcursed.contents.machines.reactors.lftr.processing.separator.container.SaltSeparatorGUI");
+
+		// Verify Salt Separator NEI handler renders cleanly without GL error
+		JsonObject neiArgs = new JsonObject();
+		neiArgs.addProperty("handler", "saltSeparator");
+		JsonObject neiRes = cmd(BOT1, "checkNeiRecipeHandler", neiArgs);
+		assertTrue("SaltSeparator NEI handler returned no recipes: " + neiRes,
+				TestIpcProtocol.getInt(neiRes, "numRecipes", 0) > 0);
+		assertEquals("GL error in SaltSeparator NEI handler", 0, TestIpcProtocol.getInt(neiRes, "glError", -1));
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test12_Wave2BombsEffectsAndRecipes() {
+		JsonObject wave2Reg = cmd("server", "verifyWave2Registries");
+		assertTrue("AddonAnvilRecipes heater_rt missing", TestIpcProtocol.getBoolean(wave2Reg, "heaterRtAnvil", false));
+		assertTrue("ass.pwrfuel override missing", TestIpcProtocol.getBoolean(wave2Reg, "pwrFuelReplaced", false));
+
+		cmd("server", "spawnWave2Entities");
+		waitServerTicks(4);
+		waitClientTicks(BOT1, 4);
+
+		teleportPlayer(BOT1_USER, 0.0, 6.0, 3.5, 180.0, 12.0);
+		setBotCamera(BOT1, BOT1_USER, 0.0, 7.0, 3.8, 0.0, 4.5, -2.0);
+		waitClientFrames(BOT1, 10);
+		captureScreenshot(BOT1, "test12_wave2_bombs");
+
+		cmd("server", "cleanupWave2Entities");
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
 	private static void verifyOpenAndCloseGui(String bot, String username, JsonObject coords, String key, String expectedGuiClass) {
 		JsonObject c = coords.getAsJsonObject(key);
 		int x = c.get("x").getAsInt();
 		int y = c.get("y").getAsInt();
 		int z = c.get("z").getAsInt();
 
-		setBotCamera(bot, username, x + 0.5D, y + 1.2D, z + 2.5D, x + 0.5D, y + 0.5D, z + 0.5D);
+		setBotCamera(bot, username, x + 0.5D, y + 1.82D, z + 2.5D, x + 0.5D, y + 0.5D, z + 0.5D);
 		waitServerTicks(2);
 		waitClientTicks(bot, 3);
 
@@ -964,6 +1051,16 @@ public class CursedIntegrationTestSuite {
 		JsonObject o = new JsonObject();
 		o.addProperty("label", label);
 		cmd(BOT1, "guiClickNamedButton", o);
+	}
+
+	private static void assertHeapWithinBudget(String participant, int budgetMb) {
+		JsonObject ping = cmd(participant, "ping");
+		int maxHeapMb = TestIpcProtocol.getInt(ping, "maxHeapMb", Integer.MAX_VALUE);
+		int usedHeapMb = TestIpcProtocol.getInt(ping, "usedHeapMb", Integer.MAX_VALUE);
+		assertTrue("Participant '" + participant + "' maxHeapMb (" + maxHeapMb + ") exceeds budget " + budgetMb + "MB",
+				maxHeapMb <= budgetMb);
+		assertTrue("Participant '" + participant + "' usedHeapMb (" + usedHeapMb + ") exceeds budget " + budgetMb + "MB",
+				usedHeapMb <= budgetMb);
 	}
 
 	private static void assertZeroClientErrors(String bot) {

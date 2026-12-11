@@ -82,7 +82,22 @@ import com.ntmcursed.init.Wave1BRegistrar;
 import com.ntmcursed.init.Wave1CRegistrar;
 import com.ntmcursed.init.Wave1DRegistrar;
 import com.ntmcursed.init.Wave1ERegistrar;
+import com.hbm.inventory.recipes.ShredderRecipes;
+import com.hbm.inventory.recipes.anvil.AnvilRecipes;
+import com.hbm.inventory.recipes.anvil.AnvilRecipes.AnvilConstructionRecipe;
+import com.hbm.inventory.recipes.anvil.AnvilRecipes.AnvilOutput;
 import com.ntmcursed.init.Wave2ARegistrar;
+import com.ntmcursed.init.Wave2BombsRegistrar;
+import com.ntmcursed.init.Wave2PwrCoreRegistrar;
+import com.ntmcursed.init.Wave2PwrUiRegistrar;
+import com.ntmcursed.init.Wave2ZirnoxRegistrar;
+import com.ntmcursed.init.Wave3LftrRegistrar;
+import com.ntmcursed.contents.effects.folkvangr.EntityNukeFolkvangr;
+import com.ntmcursed.contents.effects.nuke.NukeLCA;
+import com.ntmcursed.contents.effects.torex.LCETorex;
+import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.terminal.PWRTerminalTE;
+import com.ntmcursed.contents.machines.reactors.pwr.debris.PWRDebrisCrafting;
+import com.ntmcursed.contents.machines.reactors.pwr.debris.PWRDebrisEntity;
 import com.ntmcursed.unsorted.fluids.CursedFluidCompat.MSRFuel;
 import com.ntmcursed.net.FxSender;
 import com.ntmcursed.test.ipc.TestIpcProtocol;
@@ -140,6 +155,9 @@ public final class ServerTestCommands {
 				out.addProperty("participant", CursedSelfTestMod.getParticipant());
 				MinecraftServer srv = MinecraftServer.getServer();
 				out.addProperty("tickCounter", srv != null ? srv.getTickCounter() : -1);
+				Runtime rt = Runtime.getRuntime();
+				out.addProperty("usedHeapMb", (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L));
+				out.addProperty("maxHeapMb", rt.maxMemory() / (1024L * 1024L));
 				return out;
 			}
 		});
@@ -274,6 +292,34 @@ public final class ServerTestCommands {
 			@Override
 			public JsonObject handle(JsonObject args) {
 				return handlePlaceWave1Showcase(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("verifyWave2Registries", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleVerifyWave2Registries();
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("placeWave2Showcase", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handlePlaceWave2Showcase(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("spawnWave2Entities", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleSpawnWave2Entities(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("cleanupWave2Entities", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleCleanupWave2Entities(args);
 			}
 		});
 
@@ -1748,6 +1794,358 @@ public final class ServerTestCommands {
 		JsonObject out = new JsonObject();
 		out.add("coords", coords);
 		out.addProperty("verifiedTeCount", expectedTEs.length);
+		return out;
+	}
+
+	private static JsonObject handleVerifyWave2Registries() {
+		Block[] wave2Blocks = new Block[] {
+				Wave2ZirnoxRegistrar.heater_rt,
+				Wave2PwrCoreRegistrar.PWR.hull,
+				Wave2PwrCoreRegistrar.PWR.reflector,
+				Wave2PwrCoreRegistrar.PWR.element,
+				Wave2PwrCoreRegistrar.PWR.element_old,
+				Wave2PwrCoreRegistrar.PWR.element_old_blank,
+				Wave2PwrCoreRegistrar.PWR.control,
+				Wave2PwrCoreRegistrar.PWR.reactor_control,
+				Wave2PwrCoreRegistrar.PWR.channel,
+				Wave2PwrCoreRegistrar.PWR.conductor,
+				Wave2PwrCoreRegistrar.PWR.exchanger,
+				Wave2PwrCoreRegistrar.PWR.terminal,
+				Wave2PwrCoreRegistrar.PWR.hatch,
+				Wave2PwrCoreRegistrar.PWR.hatch_alt,
+				Wave2PwrCoreRegistrar.PWR.port,
+				Wave2PwrCoreRegistrar.PWR.computer,
+				Wave2PwrCoreRegistrar.PWR.occs_in,
+				Wave2PwrCoreRegistrar.PWR.occs_out,
+				Wave2PwrUiRegistrar.wreck_stone,
+				Wave2PwrUiRegistrar.wreck_metal,
+				Wave3LftrRegistrar.element,
+				Wave3LftrRegistrar.plug,
+				Wave3LftrRegistrar.control,
+				Wave3LftrRegistrar.extension,
+				Wave3LftrRegistrar.arbitrary,
+				Wave3LftrRegistrar.ejector,
+				Wave3LftrRegistrar.salt_separator,
+				Wave2BombsRegistrar.baleonitite,
+				Wave2BombsRegistrar.ash_balefire,
+				Wave2BombsRegistrar.digammitite,
+				Wave2BombsRegistrar.nuke_chud,
+				Wave2BombsRegistrar.LegacyBlocks.ore_coal_oil,
+				Wave2BombsRegistrar.LegacyBlocks.ore_coal_oil_burning,
+				Wave2BombsRegistrar.LegacyBlocks.waste_terracotta,
+				Wave2BombsRegistrar.LegacyBlocks.waste_sand_red,
+				Wave2BombsRegistrar.LegacyBlocks.waste_red_sandstone,
+				Wave2BombsRegistrar.LegacyBlocks.waste_sand,
+				Wave2BombsRegistrar.LegacyBlocks.waste_sandstone,
+				Wave2BombsRegistrar.LegacyBlocks.waste_gravel,
+				Wave2BombsRegistrar.LegacyBlocks.waste_dirt,
+				Wave2BombsRegistrar.LegacyBlocks.waste_snow,
+				Wave2BombsRegistrar.LegacyBlocks.waste_snow_block,
+				Wave2BombsRegistrar.LegacyBlocks.waste_ice,
+				Wave2BombsRegistrar.LegacyBlocks.scorched_earth
+		};
+		for (int i = 0; i < wave2Blocks.length; i++) {
+			if (wave2Blocks[i] == null || Block.blockRegistry.getNameForObject(wave2Blocks[i]) == null) {
+				throw new AssertionError("Wave2 Block #" + i + " missing or unregistered: " + wave2Blocks[i]);
+			}
+		}
+
+		Item[] wave2Items = new Item[] {
+				Wave2PwrUiRegistrar.pwr_piece,
+				Wave2PwrUiRegistrar.pwr_shrapnel,
+				Wave2PwrUiRegistrar.pwr_shard
+		};
+		for (int i = 0; i < wave2Items.length; i++) {
+			if (wave2Items[i] == null || Item.itemRegistry.getNameForObject(wave2Items[i]) == null) {
+				throw new AssertionError("Wave2 Item #" + i + " missing or unregistered: " + wave2Items[i]);
+			}
+		}
+
+		List<Class<? extends Entity>> entities = Arrays.<Class<? extends Entity>>asList(
+				PWRDebrisEntity.class,
+				EntityNukeFolkvangr.class,
+				LCETorex.class,
+				NukeLCA.class
+		);
+		for (Class<? extends Entity> ec : entities) {
+			if (EntityRegistry.instance().lookupModSpawn(ec, false) == null) {
+				throw new AssertionError("Wave2 Entity not registered: " + ec.getName());
+			}
+		}
+
+		// Verify AnvilRecipes contains heater_rt
+		boolean foundHeaterRtAnvil = false;
+		if (AnvilRecipes.constructionRecipes != null) {
+			Item heaterItem = Item.getItemFromBlock(Wave2ZirnoxRegistrar.heater_rt);
+			for (AnvilConstructionRecipe rec : AnvilRecipes.constructionRecipes) {
+				if (rec == null || rec.output == null) continue;
+				for (AnvilOutput ao : rec.output) {
+					if (ao != null && ao.stack != null && ao.stack.getItem() == heaterItem) {
+						foundHeaterRtAnvil = true;
+						break;
+					}
+				}
+				if (foundHeaterRtAnvil) break;
+			}
+		}
+		if (!foundHeaterRtAnvil) {
+			throw new AssertionError("AddonAnvilRecipes missing heater_rt construction recipe");
+		}
+
+		// Verify AssemblyMachineRecipes overrides and additions
+		if (AssemblyMachineRecipes.INSTANCE == null) {
+			throw new AssertionError("AssemblyMachineRecipes.INSTANCE is null");
+		}
+		if (!AssemblyMachineRecipes.INSTANCE.recipeNameMap.containsKey("ass.leafia.legacy_pwrcontrol")
+				|| !AssemblyMachineRecipes.INSTANCE.recipeNameMap.containsKey("ass.leafia.nuke_chud")
+				|| !AssemblyMachineRecipes.INSTANCE.recipeNameMap.containsKey("ass.leafia.cp")) {
+			throw new AssertionError("Wave2RecipesRegistrar missing expected AssemblyMachine recipes");
+		}
+		GenericRecipe pwrFuel = AssemblyMachineRecipes.INSTANCE.recipeNameMap.get("ass.pwrfuel");
+		if (pwrFuel == null || pwrFuel.outputItem == null || pwrFuel.outputItem.length == 0
+				|| pwrFuel.outputItem[0].getSingle() == null
+				|| pwrFuel.outputItem[0].getSingle().getItem() != Item.getItemFromBlock(Wave2PwrCoreRegistrar.PWR.element)) {
+			throw new AssertionError("ass.pwrfuel was not replaced with lwr_element");
+		}
+
+		// Verify ShredderRecipes digammitite metas 0..5
+		for (int meta = 0; meta < 6; meta++) {
+			ItemStack shredded = ShredderRecipes.getShredderResult(new ItemStack(Wave2BombsRegistrar.digammitite, 1, meta));
+			if (shredded == null || shredded.getItem() != CursedItems.powder_digammitite_tiny
+					|| shredded.stackSize != 1 + meta * 3) {
+				throw new AssertionError("Shredder digammitite meta " + meta + " mismatch: " + shredded);
+			}
+		}
+
+		// Verify PWRDebrisCrafting 3x3 NBT reconstruction
+		PWRDebrisCrafting debrisCrafting = new PWRDebrisCrafting();
+		InventoryCrafting craftInv = new InventoryCrafting(new Container() {
+			@Override
+			public boolean canInteractWith(EntityPlayer player) {
+				return true;
+			}
+		}, 3, 3);
+		ItemStack piece = new ItemStack(Wave2PwrUiRegistrar.pwr_piece);
+		NBTTagCompound tag = new NBTTagCompound();
+		tag.setString("block", String.valueOf(Block.blockRegistry.getNameForObject(ModBlocks.brick_concrete)));
+		tag.setInteger("meta", 0);
+		piece.setTagCompound(tag);
+		for (int i = 0; i < 9; i++) {
+			craftInv.setInventorySlotContents(i, piece.copy());
+		}
+		ItemStack rebuilt = debrisCrafting.matches(craftInv, null) ? debrisCrafting.getCraftingResult(craftInv) : null;
+		if (rebuilt == null || rebuilt.getItem() != Item.getItemFromBlock(ModBlocks.brick_concrete)) {
+			throw new AssertionError("PWRDebrisCrafting failed to rebuild brick_concrete: " + rebuilt);
+		}
+
+		// Verify LeafiaPacket NBT round-trip for PWRData (tanks + projectionMap + controlDemand)
+		com.ntmcursed.contents.machines.reactors.pwr.blocks.components.port.PWRPortTE dummyComp =
+				new com.ntmcursed.contents.machines.reactors.pwr.blocks.components.port.PWRPortTE();
+		dummyComp.xCoord = 1;
+		dummyComp.yCoord = 4;
+		dummyComp.zCoord = -9;
+		com.ntmcursed.contents.machines.reactors.pwr.PWRData sampleData =
+				new com.ntmcursed.contents.machines.reactors.pwr.PWRData(dummyComp);
+		sampleData.projection.add(new BlockPos(1, 4, -9));
+		sampleData.projection.add(new BlockPos(2, 4, -10));
+		sampleData.controlDemand.put("00.Unsorted", 0.5D);
+		NBTTagCompound encodedTag = sampleData.writeToNBT(new NBTTagCompound());
+		com.ntmcursed.dev.container_utility.LeafiaPacket outPkt =
+				new com.ntmcursed.dev.container_utility.LeafiaPacket(new BlockPos(1, 4, -9), "PWR_PORT");
+		outPkt.__write(31, encodedTag);
+		io.netty.buffer.ByteBuf wireBuf = io.netty.buffer.Unpooled.buffer();
+		try {
+			outPkt.toBytes(wireBuf);
+			com.ntmcursed.dev.container_utility.LeafiaPacket inPkt = new com.ntmcursed.dev.container_utility.LeafiaPacket();
+			inPkt.fromBytes(wireBuf);
+			Object decodedObj = null;
+			for (java.util.Map.Entry<Byte, com.hbm.util.Tuple.Pair<Byte, Object>> entry : inPkt.signal.entrySet()) {
+				if (com.ntmcursed.dev.container_utility.LeafiaPacket.getKey(entry.getKey()) == 31) {
+					decodedObj = entry.getValue().getValue();
+				}
+			}
+			com.ntmcursed.contents.machines.reactors.pwr.PWRData decodedData =
+					com.ntmcursed.contents.machines.reactors.pwr.PWRData.tryLoadFromPacket(dummyComp, decodedObj);
+			if (decodedData == null || decodedData.projection.size() != 2) {
+				throw new AssertionError("LeafiaPacket PWRData round-trip failed: decodedObj=" + decodedObj
+						+ ", projectionSize=" + (decodedData != null ? decodedData.projection.size() : -1));
+			}
+		} finally {
+			wireBuf.release();
+		}
+
+		// Also verify PWRElementTE.generateSyncPacket() + PWRData.addDataToPacket(...) dual-NBT LeafiaPacket round-trip
+		WorldServer pktWorld = requireWorld(new JsonObject());
+		com.ntmcursed.contents.machines.reactors.pwr.blocks.components.element.PWRElementTE dummyElem =
+				new com.ntmcursed.contents.machines.reactors.pwr.blocks.components.element.PWRElementTE();
+		dummyElem.setWorldObj(pktWorld);
+		dummyElem.xCoord = -5;
+		dummyElem.yCoord = 4;
+		dummyElem.zCoord = -10;
+		dummyElem.setCoreLink(new BlockPos(-5, 4, -10));
+		com.ntmcursed.contents.machines.reactors.pwr.PWRData elemData =
+				new com.ntmcursed.contents.machines.reactors.pwr.PWRData(dummyElem);
+		elemData.projection.add(new BlockPos(-5, 4, -10));
+		com.ntmcursed.dev.container_utility.LeafiaPacket elemOut = dummyElem.generateSyncPacket();
+		com.ntmcursed.contents.machines.reactors.pwr.PWRData.addDataToPacket(elemOut, elemData);
+		io.netty.buffer.ByteBuf elemBuf = io.netty.buffer.Unpooled.buffer();
+		try {
+			elemOut.toBytes(elemBuf);
+			com.ntmcursed.dev.container_utility.LeafiaPacket elemIn = new com.ntmcursed.dev.container_utility.LeafiaPacket();
+			elemIn.fromBytes(elemBuf);
+			Object val0 = null;
+			Object val31 = null;
+			for (java.util.Map.Entry<Byte, com.hbm.util.Tuple.Pair<Byte, Object>> entry : elemIn.signal.entrySet()) {
+				byte k = com.ntmcursed.dev.container_utility.LeafiaPacket.getKey(entry.getKey());
+				if (k == 0) val0 = entry.getValue().getValue();
+				if (k == 31) val31 = entry.getValue().getValue();
+			}
+			com.ntmcursed.contents.machines.reactors.pwr.PWRData elemDecoded =
+					com.ntmcursed.contents.machines.reactors.pwr.PWRData.tryLoadFromPacket(dummyElem, val31);
+			if (!(val0 instanceof NBTTagCompound) || elemDecoded == null || elemDecoded.projection.size() != 1) {
+				throw new AssertionError("PWRElementTE LeafiaPacket dual-NBT round-trip failed: val0=" + val0
+						+ ", val31=" + val31 + ", elemDecoded=" + elemDecoded);
+			}
+		} finally {
+			elemBuf.release();
+		}
+
+		JsonObject out = new JsonObject();
+		out.addProperty("blockCount", wave2Blocks.length);
+		out.addProperty("itemCount", wave2Items.length);
+		out.addProperty("entityCount", entities.size());
+		out.addProperty("heaterRtAnvil", true);
+		out.addProperty("pwrFuelReplaced", true);
+		return out;
+	}
+
+	private static JsonObject handlePlaceWave2Showcase(JsonObject args) {
+		JsonObject resetArgs = new JsonObject();
+		resetArgs.addProperty("minX", -28);
+		resetArgs.addProperty("maxX", 28);
+		resetArgs.addProperty("minY", 4);
+		resetArgs.addProperty("maxY", 14);
+		resetArgs.addProperty("minZ", -20);
+		resetArgs.addProperty("maxZ", 16);
+		handleResetArena(resetArgs);
+
+		WorldServer world = requireWorld(args);
+		EntityPlayerMP placer = findPlayer(args);
+		if (placer != null) {
+			placer.rotationYaw = 180.0F;
+			placer.rotationPitch = 10.0F;
+		}
+
+		JsonObject coords = new JsonObject();
+
+		// HeaterRTG
+		addCoreCoord(coords, "heater_rt", placeBlockOrDummyable(world, placer, Wave2ZirnoxRegistrar.heater_rt, -14, 4, -10, 0));
+
+		// Mini connected PWR cluster + terminal
+		addCoreCoord(coords, "lwr_casing", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.hull, -7, 4, -10, 0));
+		addCoreCoord(coords, "lwr_reflector", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.reflector, -7, 4, -9, 0));
+		addCoreCoord(coords, "lwr_channel", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.channel, -6, 4, -10, 0));
+		addCoreCoord(coords, "lwr_exchanger", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.exchanger, -6, 4, -9, 0));
+		addCoreCoord(coords, "lwr_element", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.element, -5, 4, -10, 0));
+		addCoreCoord(coords, "lwr_conductor", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.conductor, -5, 4, -9, 0));
+		addCoreCoord(coords, "lwr_control", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.control, -4, 4, -10, 0));
+		addCoreCoord(coords, "lwr_port", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.port, -4, 4, -9, 0));
+		addCoreCoord(coords, "lwr_terminal", placeBlockOrDummyable(world, placer, Wave2PwrCoreRegistrar.PWR.terminal, -5, 4, -8, 3));
+
+		// PWR wreckage blocks
+		Wave2PwrUiRegistrar.placeWreckStone(world, -1, 4, -10, net.minecraftforge.common.util.ForgeDirection.SOUTH, ModBlocks.brick_concrete, 0, 1, 2);
+		addCoreCoord(coords, "lwrwreck_stone", new BlockPos(-1, 4, -10));
+		Wave2PwrUiRegistrar.placeWreckMetal(world, 1, 4, -10, net.minecraftforge.common.util.ForgeDirection.SOUTH, ModBlocks.block_steel, 0, 1, 1);
+		addCoreCoord(coords, "lwrwreck_metal", new BlockPos(1, 4, -10));
+
+		// LFTR / MSR cluster + Salt Separator
+		addCoreCoord(coords, "msr_plug", placeBlockOrDummyable(world, placer, Wave3LftrRegistrar.plug, 4, 4, -10, 0));
+		addCoreCoord(coords, "msr_element", placeBlockOrDummyable(world, placer, Wave3LftrRegistrar.element, 5, 4, -10, 0));
+		addCoreCoord(coords, "msr_control", placeBlockOrDummyable(world, placer, Wave3LftrRegistrar.control, 6, 4, -10, 5));
+		addCoreCoord(coords, "msr_extension", placeBlockOrDummyable(world, placer, Wave3LftrRegistrar.extension, 7, 4, -10, 4));
+		addCoreCoord(coords, "msr_ejector", placeBlockOrDummyable(world, placer, Wave3LftrRegistrar.ejector, 8, 4, -10, 0));
+		addCoreCoord(coords, "msr_arbitrary", placeBlockOrDummyable(world, placer, Wave3LftrRegistrar.arbitrary, 5, 5, -10, 0));
+		addCoreCoord(coords, "salt_separator", placeBlockOrDummyable(world, placer, Wave3LftrRegistrar.salt_separator, 14, 4, -10, 0));
+
+		// Front row (z = -2): NukeChud, Baleonite, Digammitite, AshBalefire & Legacy Hazards
+		addCoreCoord(coords, "nuke_chud", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.nuke_chud, -6, 4, -2, 3));
+		addCoreCoord(coords, "baleonite", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.baleonitite, -4, 4, -2, 0));
+		world.setBlock(-3, 4, -2, Wave2BombsRegistrar.baleonitite, 5, 3);
+		addCoreCoord(coords, "digammitite", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.digammitite, -2, 4, -2, 0));
+		world.setBlock(-1, 4, -2, Wave2BombsRegistrar.digammitite, 5, 3);
+		addCoreCoord(coords, "ash_balefire", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.ash_balefire, 0, 4, -2, 0));
+		addCoreCoord(coords, "ore_coal_oil", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.LegacyBlocks.ore_coal_oil, 1, 4, -2, 0));
+		addCoreCoord(coords, "ore_coal_oil_burning", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.LegacyBlocks.ore_coal_oil_burning, 2, 4, -2, 0));
+		addCoreCoord(coords, "waste_dirt", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.LegacyBlocks.waste_dirt, 3, 4, -2, 2));
+		addCoreCoord(coords, "waste_sand", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.LegacyBlocks.waste_sand, 4, 4, -2, 2));
+		addCoreCoord(coords, "waste_ice", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.LegacyBlocks.waste_ice, 5, 4, -2, 0));
+		addCoreCoord(coords, "scorched_earth", placeBlockOrDummyable(world, placer, Wave2BombsRegistrar.LegacyBlocks.scorched_earth, 6, 4, -2, 0));
+
+		String[][] expectedTEs = new String[][] {
+				{"heater_rt", "com.ntmcursed.contents.machines.heat.rtheater.HeaterRTGTE"},
+				{"lwr_element", "com.ntmcursed.contents.machines.reactors.pwr.blocks.components.element.PWRElementTE"},
+				{"lwr_control", "com.ntmcursed.contents.machines.reactors.pwr.blocks.components.control.PWRControlTE"},
+				{"lwr_port", "com.ntmcursed.contents.machines.reactors.pwr.blocks.components.port.PWRPortTE"},
+				{"lwr_terminal", "com.ntmcursed.contents.machines.reactors.pwr.blocks.components.terminal.PWRTerminalTE"},
+				{"lwrwreck_stone", "com.ntmcursed.contents.machines.reactors.pwr.blocks.wreckage.PWRMeshedWreckEntity"},
+				{"lwrwreck_metal", "com.ntmcursed.contents.machines.reactors.pwr.blocks.wreckage.PWRMeshedWreckEntity"},
+				{"msr_plug", "com.ntmcursed.contents.machines.reactors.lftr.components.plug.MSRPlugTE"},
+				{"msr_element", "com.ntmcursed.contents.machines.reactors.lftr.components.element.MSRElementTE"},
+				{"msr_control", "com.ntmcursed.contents.machines.reactors.lftr.components.control.MSRControlTE"},
+				{"msr_ejector", "com.ntmcursed.contents.machines.reactors.lftr.components.ejector.MSREjectorTE"},
+				{"msr_arbitrary", "com.ntmcursed.contents.machines.reactors.lftr.components.arbitrary.MSRArbitraryTE"},
+				{"salt_separator", "com.ntmcursed.contents.machines.reactors.lftr.processing.separator.SaltSeparatorTE"},
+				{"nuke_chud", "com.ntmcursed.contents.bomb.chud.NukeChudTE"}
+		};
+		for (String[] spec : expectedTEs) {
+			JsonObject pos = coords.getAsJsonObject(spec[0]);
+			TileEntity te = world.getTileEntity(pos.get("x").getAsInt(), pos.get("y").getAsInt(), pos.get("z").getAsInt());
+			if (te == null || !spec[1].equals(te.getClass().getName())) {
+				throw new AssertionError("Wave2 showcase TE mismatch for " + spec[0] + ": expected " + spec[1] + " got " + (te != null ? te.getClass().getName() : "null"));
+			}
+			te.updateEntity();
+		}
+
+		// Force PWR diagnosis link on lwr_terminal so PWRTerminalUI opens cleanly
+		JsonObject termCoord = coords.getAsJsonObject("lwr_terminal");
+		TileEntity termTe = world.getTileEntity(termCoord.get("x").getAsInt(), termCoord.get("y").getAsInt(), termCoord.get("z").getAsInt());
+		if (!(termTe instanceof PWRTerminalTE) || ((PWRTerminalTE) termTe).getLinkedCoreDiagnosis() == null) {
+			throw new AssertionError("PWR terminal failed to diagnose/link mini PWR core");
+		}
+
+		JsonObject out = new JsonObject();
+		out.add("coords", coords);
+		out.addProperty("verifiedTeCount", expectedTEs.length);
+		return out;
+	}
+
+	private static JsonObject handleSpawnWave2Entities(JsonObject args) {
+		WorldServer world = requireWorld(args);
+		PWRDebrisEntity debris = Wave2PwrUiRegistrar.spawnDebris(world, -1.0D, 6.0D, -10.0D, ModBlocks.brick_concrete, 0, 0.0D, 0.05D, 0.0D);
+		EntityNukeFolkvangr folkvangr = new EntityNukeFolkvangr(world);
+		folkvangr.setPosition(200.0D, 16.0D, 200.0D);
+		world.spawnEntityInWorld(folkvangr);
+		LCETorex.statFac(world, 12.0D, 10.0D, -2.0D, 25.0F, false);
+
+		JsonObject out = new JsonObject();
+		out.addProperty("debrisId", debris != null ? debris.getEntityId() : -1);
+		out.addProperty("folkvangrId", folkvangr.getEntityId());
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static JsonObject handleCleanupWave2Entities(JsonObject args) {
+		WorldServer world = requireWorld(args);
+		int removed = 0;
+		List<Entity> loaded = new ArrayList<Entity>((List<Entity>) world.loadedEntityList);
+		for (Entity e : loaded) {
+			if (e instanceof PWRDebrisEntity || e instanceof EntityNukeFolkvangr || e instanceof LCETorex || e instanceof NukeLCA) {
+				e.setDead();
+				removed++;
+			}
+		}
+		JsonObject out = new JsonObject();
+		out.addProperty("removedCount", removed);
 		return out;
 	}
 
