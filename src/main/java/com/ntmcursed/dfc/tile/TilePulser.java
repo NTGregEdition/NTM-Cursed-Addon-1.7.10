@@ -1,7 +1,18 @@
 package com.ntmcursed.dfc.tile;
 
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import com.hbm.tileentity.machine.TileEntityCore;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.controlpanel.ControlEvent;
+import com.ntmcursed.controlpanel.ControlEventSystem;
+import com.ntmcursed.controlpanel.IControllable;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueFloat;
 import com.ntmcursed.dfc.DfcCoreState;
 import com.ntmcursed.dfc.IDfcCore;
 import com.ntmcursed.net.FxSender;
@@ -11,9 +22,10 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 
 /** Pulse detonator: while charging it drains its buffer every tick and, when the countdown ends, detonates the core. A keypad code guards its controls. */
-public class TilePulser extends TileDfcBase implements IEnergyReceiverMK2 {
+public class TilePulser extends TileDfcBase implements IEnergyReceiverMK2, IControllable {
 
 	public static final long CONSUMPTION = 5000000000000L;
 	public static final int MAX_CODE_LENGTH = 16;
@@ -48,6 +60,7 @@ public class TilePulser extends TileDfcBase implements IEnergyReceiverMK2 {
 			return;
 		}
 
+		ControlEventSystem.get(worldObj).addControllable(this);
 		setupAllPorts(getPorts());
 		updatePortPIFIFO();
 
@@ -199,5 +212,92 @@ public class TilePulser extends TileDfcBase implements IEnergyReceiverMK2 {
 		charging = buf.readBoolean();
 		timer = buf.readInt();
 		pulserCount = buf.readInt();
+	}
+
+	@Override
+	public void invalidate() {
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).removeControllable(this);
+		}
+		super.invalidate();
+	}
+
+	@Override
+	public void onChunkUnload() {
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).removeControllable(this);
+		}
+		super.onChunkUnload();
+	}
+
+	@Override
+	public Map<String, DataValue> getQueryData() {
+		Map<String, DataValue> map = new HashMap<String, DataValue>();
+		float timeRemaining = 30.0F;
+		float isCharging = 0.0F;
+		TileEntityCore core = aim.findCore(this, CursedConfig.dfcComponentRange);
+		if(core != null) {
+			DfcCoreState state = ((IDfcCore) core).dfcState();
+			timeRemaining = 30.0F - state.detonationTimer / 20.0F;
+			if(state.detonation) {
+				isCharging = 1.0F;
+			}
+		}
+		map.put("active", new DataValueFloat(isOn ? 1 : 0));
+		map.put("charging", new DataValueFloat(isCharging));
+		map.put("timeRemaining", new DataValueFloat(timeRemaining));
+		return map;
+	}
+
+	@Override
+	public void receiveEvent(BlockPos from, ControlEvent e) {
+		if("set_pulser_active".equals(e.name)) {
+			DataValue codeVal = e.vars.get("code");
+			if(codeVal == null || !codeVal.toString().equals(code)) {
+				return;
+			}
+			DataValue activeVal = e.vars.get("active");
+			if(activeVal != null) {
+				isOn = activeVal.getNumber() >= 1.0F;
+				markDirty();
+			}
+		} else if("set_pulser_detonation".equals(e.name)) {
+			DataValue codeVal = e.vars.get("code");
+			if(codeVal == null || !codeVal.toString().equals(code)) {
+				return;
+			}
+			DataValue chargeVal = e.vars.get("charge");
+			if(chargeVal == null) {
+				return;
+			}
+			boolean charge = chargeVal.getNumber() >= 1.0F;
+			TileEntityCore core = aim.findCore(this, CursedConfig.dfcComponentRange);
+			if(core != null) {
+				DfcCoreState state = ((IDfcCore) core).dfcState();
+				if(charge) {
+					if(power >= CONSUMPTION) {
+						state.detonation = true;
+					}
+				} else {
+					state.detonation = false;
+				}
+				markDirty();
+			}
+		}
+	}
+
+	@Override
+	public List<String> getInEvents() {
+		return Arrays.asList("set_pulser_active", "set_pulser_detonation");
+	}
+
+	@Override
+	public BlockPos getControlPos() {
+		return new BlockPos(xCoord, yCoord, zCoord);
+	}
+
+	@Override
+	public World getControlWorld() {
+		return worldObj;
 	}
 }

@@ -5,6 +5,8 @@ import com.hbm.tileentity.machine.TileEntityCoreEmitter;
 import com.hbm.tileentity.machine.TileEntityCoreInjector;
 import com.hbm.tileentity.machine.TileEntityCoreReceiver;
 import com.hbm.tileentity.machine.TileEntityCoreStabilizer;
+import com.ntmcursed.controlpanel.ControlPanelUpdatePacket;
+import com.ntmcursed.dev.container_utility.LeafiaPacket;
 import com.ntmcursed.dfc.DfcCoreState;
 import com.ntmcursed.dfc.IDfcComponent;
 import com.ntmcursed.dfc.tile.TileDfcBase;
@@ -15,6 +17,8 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.world.World;
 
 public class CommonProxy {
 
@@ -31,6 +35,20 @@ public class CommonProxy {
 	public void tickComponentClient(TileEntity te, IDfcComponent component) { }
 
 	public void handleFx(FxPacket packet) { }
+
+	public void queueClientTask(Runnable task) { }
+
+	public World getClientWorld() {
+		return null;
+	}
+
+	public void handleLeafiaPacketClient(LeafiaPacket packet) { }
+
+	public void handleControlPanelUpdate(ControlPanelUpdatePacket packet) { }
+
+	public void setClientPlayerVelocity(double x, double y, double z) { }
+
+	public void disconnectClient(IChatComponent reason) { }
 
 	public Object coreGui(EntityPlayer player, TileEntityCore core) {
 		return null;

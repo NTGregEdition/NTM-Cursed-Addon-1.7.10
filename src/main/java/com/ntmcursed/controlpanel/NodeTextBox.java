@@ -1,0 +1,152 @@
+package com.ntmcursed.controlpanel;
+
+import com.ntmcursed.controlpanel.client.ControlRenderHelper;
+import com.ntmcursed.controlpanel.nodes.Node;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueString;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.nbt.NBTTagCompound;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
+
+import java.util.function.Consumer;
+
+public class NodeTextBox extends NodeElement implements ITypableNode {
+
+	public String name;
+
+	public String value;
+	public StringBuilder builder;
+	public boolean isTyping;
+	public Consumer<String> changed = null;
+
+	public NodeTextBox(String name, Node p, int idx, String defaultVal, Consumer<String> func) {
+		super(p, idx);
+		this.name = name;
+		this.changed = func;
+		value = defaultVal;
+	}
+
+	@Override
+	public NBTTagCompound writeToNBT(NBTTagCompound tag, NodeSystem sys) {
+		super.writeToNBT(tag, sys);
+		tag.setString("name", name);
+		tag.setString("D", value);
+		return tag;
+	}
+
+	@Override
+	public void readFromNBT(NBTTagCompound tag, NodeSystem sys) {
+		super.readFromNBT(tag, sys);
+		name = tag.getString("name");
+		value = tag.getString("D");
+		builder = null;
+		isTyping = false;
+	}
+
+	@Override
+	public void resetOffset() {
+		super.resetOffset();
+		offsetY += parent.otherElements.size() * 8;
+	}
+
+	@Override
+	@SideOnly(Side.CLIENT)
+	public void render(float mX, float mY) {
+		Minecraft.getMinecraft().getTextureManager().bindTexture(NodeSystem.node_tex);
+		ControlRenderHelper.startDrawingQuads();
+		float x = offsetX + 38 - 40;
+		float y = offsetY + 8;
+		float[] color = ControlGeometry.intersects2DBox(mX, mY, this.getValueBox()) && !isTyping
+				? new float[] { 1, 1, 1 }
+				: new float[] { 0.6F, 0.6F, 0.6F };
+		ControlRenderHelper.drawGuiRectBatchedColor(x, y - 1, 0, 0.203125F, 40, 6, 0.625F, 0.296875F, color[0], color[1], color[2], 1);
+		ControlRenderHelper.finishDrawing();
+
+		FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+		GL11.glPushMatrix();
+		GL11.glTranslatef(x, y, 0);
+		GL11.glScalef(0.4F, 0.4F, 0.4F);
+		if (isTyping) {
+			String s = builder.toString();
+			String cursor = (Minecraft.getMinecraft().theWorld != null && Minecraft.getMinecraft().theWorld.getTotalWorldTime() % 20 > 10) ? "_" : "";
+			GL11.glPushMatrix();
+			GL11.glTranslatef(16, 1F, 0);
+			font.drawString(s + cursor, 0, 0, 0xFFAFAFAF, false);
+			GL11.glPopMatrix();
+		} else {
+			int hex = 0xFFAFAFAF;
+			GL11.glPushMatrix();
+			GL11.glTranslatef(16, 1F, 0);
+			font.drawString(name, 0, 0, hex, false);
+			GL11.glPopMatrix();
+			String s = value;
+			if (s.length() > 5) {
+				s = s.substring(0, 5);
+			}
+			GL11.glPushMatrix();
+			GL11.glTranslatef(94 - font.getStringWidth(s), 1, 0);
+			font.drawString(s, 0, 0, 0xFFAFAFAF, false);
+			GL11.glPopMatrix();
+		}
+		GL11.glPopMatrix();
+	}
+
+	@SideOnly(Side.CLIENT)
+	public float[] getPortBox() {
+		float oX = offsetX;
+		return new float[] { -2 + oX, -2 + offsetY + 10, 2 + oX, 2 + offsetY + 10 };
+	}
+
+	@SideOnly(Side.CLIENT)
+	@Override
+	public float[] getValueBox() {
+		return new float[] { 3 + offsetX, -3 + offsetY + 10, 37 + offsetX, 3 + offsetY + 10 };
+	}
+
+	public DataValue evaluate() {
+		return new DataValueString(value);
+	}
+
+	@SideOnly(Side.CLIENT)
+	@Override
+	public boolean isTyping() {
+		return isTyping;
+	}
+
+	@SideOnly(Side.CLIENT)
+	@Override
+	public void startTyping() {
+		isTyping = true;
+		builder = new StringBuilder();
+		builder.append(value);
+	}
+
+	@SideOnly(Side.CLIENT)
+	@Override
+	public void stopTyping() {
+		value = builder.toString();
+		builder = null;
+		isTyping = false;
+		if (changed != null) {
+			changed.accept(value);
+		}
+	}
+
+	@SideOnly(Side.CLIENT)
+	@Override
+	public void keyTyped(char c, int key) {
+		if (key == Keyboard.KEY_BACK) {
+			if (builder.length() > 0) {
+				builder.deleteCharAt(builder.length() - 1);
+			}
+		} else if (key == Keyboard.KEY_RETURN) {
+			stopTyping();
+		} else if (key != Keyboard.KEY_LSHIFT && key != Keyboard.KEY_RSHIFT) {
+			builder.append(c);
+		}
+	}
+}

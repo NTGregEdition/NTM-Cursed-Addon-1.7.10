@@ -98,3 +98,96 @@ tile.meteor_diverter.message.time=Time until activation: %s
 tile.meteor_diverter.placer=Placer: %s
 
 hbmfluid.cryointer=Interstage Cryogel
+
+
+# Phase 2 Foundation Additions
+death.attack.am_rifle=%1$s was deleted
+death.attack.back=%1$s was deatomized and sent to the backrooms
+death.attack.cryo=%1$s froze to death
+death.attack.drinkacid=%1$s ingested deadly acidic substance
+death.attack.drinkcryo=%1$s's innards froze
+death.attack.drinkhot=%1$s ingested deadly hot substance
+death.attack.endothermic=%1$s was reduced to dust by an endothermic blast
+death.attack.fleija=%1$s got their lungs exploded in the air around violently filling in the vacuum
+death.attack.flywheel=%1$s was grinded by a flywheel
+death.attack.mine=%1$s should have paid attention to the floor
+death.attack.mine_player=%1$s should have paid attention to the floor
+death.attack.pillMeltdown=%1$s's body fell apart
+death.attack.pointed=%1$s was ragged by pointed items on impact
+death.attack.poison=%1$s was fatally poisoned
+
+hbmfluid.balecorium=Balefire Corium
+hbmfluid.concrete=Liquid Concrete
+hbmfluid.coolant_mal=§cBoiling Coolant§r
+hbmfluid.deathsteam=§cExtreme Steam§r
+hbmfluid.flibe=Liquid Fluoride
+hbmfluid.fluorine=Fluorine
+hbmfluid.hf=Hydrogen Fluoride
+hbmfluid.hot_air=Hot Air
+hbmfluid.hot_water=Hot Water
+hbmfluid.n2o=Nitrous Oxide
+hbmfluid.oxygen_gas=Oxygen
+hbmfluid.radspice_slop=Neoveline Slop
+hbmfluid.toxicfluid=Stereotypical Green Ooze
+hbmfluid.uf6_233=Uranium-233 Hexafluoride
+hbmfluid.uf6_235=Uranium-235 Hexafluoride
+
+item.billet_chydalium.name=Chydalium Billet
+item.billet_fissium.name=Fissium Billet
+item.billet_kys.name=Kysmium-3000 Billet
+item.billet_nc279.name=Nuclium Billet
+item.ingot_chydalium.name=Chydalium Ingot
+item.ingot_fissite.name=Fissite Ingot
+item.ingot_fissium.name=Fissium Ingot
+item.ingot_francium.name=Francium Ingot
+item.ingot_mysticite.name=Mysticite Ingot
+item.ingot_nc279.name=Nuclium Ingot
+item.ingot_potassium.name=Potassium Cube
+item.ingot_rubidium.name=Rubidium Ingot
+item.ingot_taintium.name=Taintium Ingot
+item.ingot_tnalloy.name=Taintium Steel Ingot
+item.nugget_schraranium.name=Schraranium Nugget
+item.plate_fissite.name=Fissite Plate
+item.plate_mysticite.name=Mysticite Plate
+item.powder_chydalium.name=Chydalium Powder
+item.powder_digammitite.name=Digammitite Powder
+item.powder_digammitite_tiny.name=Tiny Digammitite Powder
+item.powder_nc279.name=Nuclium Powder
+item.powder_taintium.name=Taintium Powder
+
+hbmmat.corium=Corium
+hbmmat.fissite=Fissite
+hbmmat.fissium=Fissium
+hbmmat.mana=Mana
+hbmmat.mysticite=Mysticite
+hbmmat.nc279=Nuclium-279
+hbmmat.taintium=Taintium
+hbmmat.tnalloy=Taintium Steel
+
+trait._hazardfluid.aprCoolable=APR Coolable
+trait._hazardfluid.aprCoolable.desc=+%s%% chamber heat per Bucket
+trait._hazardfluid.aprCoolant=APR Coolant/Fuel
+trait._hazardfluid.dfcFuel=DFC Fuel
+trait._hazardfluid.dfcFuel.desc=§dPower Output §5%s%%
+trait._hazarditem.containment=Dangerous Content
+trait._hazarditem.containment.endo=Destruction of this item will lead to$an endothermic blast!
+trait._hazarditem.cryo=Cryogenic
+trait._hazarditem.hydro=Alkaline / Hydroreactive
+trait._hazarditem.radioactive.activation=Contamination:
+trait._hazarditem.radioactive.alpha=Alpha rays:
+trait._hazarditem.radioactive.beta=Beta rays:
+trait._hazarditem.radioactive.gamma=Gamma rays:
+trait._hazarditem.radioactive.neutrons=Neutrons:
+trait._hazarditem.radioactive.radon=Radon Gas:
+trait._hazarditem.radioactive.x=X rays:
+trait._hazarditem.sharp=Sharp Edges
+trait._hazarditem.sharp.add=%s additional damage on impact
+trait._machine.condenser=Condenser
+trait._machine.nuclear=Nuclear
+trait.leafia.lftr=LFTR Coolant
+trait.leafia.lftr.multiplier=Flux Multiplier: %s
+trait.leafia.magnetic=Magnetic
+
+# Phase 3A Control Panels
+tile.control_panel_custom.name=Custom Control Panel
+tile.control_torch.name=Control Panel Torch

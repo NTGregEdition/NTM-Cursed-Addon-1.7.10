@@ -1,5 +1,10 @@
 package com.ntmcursed.mixin;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -13,8 +18,14 @@ import com.hbm.tileentity.TileEntityMachineBase;
 import com.hbm.tileentity.TilePort.PortDef;
 import com.hbm.tileentity.machine.TileEntityCore;
 import com.hbm.tileentity.machine.TileEntityCoreStabilizer;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.controlpanel.ControlEvent;
+import com.ntmcursed.controlpanel.ControlEventSystem;
+import com.ntmcursed.controlpanel.IControllable;
+import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.controlpanel.types.DataValueFloat;
 import com.ntmcursed.dfc.DfcAim;
 import com.ntmcursed.dfc.DfcCoreState;
 import com.ntmcursed.dfc.IDfcCore;
@@ -33,7 +44,7 @@ import net.minecraft.world.World;
 
 /** Stabilizer with focus lenses, aimed at the core; each lens trades field strength against power draw and core energy. */
 @Mixin(value = TileEntityCoreStabilizer.class, remap = false)
-public abstract class MixinTileEntityCoreStabilizer extends TileEntityMachineBase implements IDfcStabilizer {
+public abstract class MixinTileEntityCoreStabilizer extends TileEntityMachineBase implements IDfcStabilizer, IControllable {
 
 	/** The reworked demand curve needs far more buffer than NTM's 2.5 GHE. */
 	private static final long MAX_POWER = 10000000000000L;
@@ -97,6 +108,9 @@ public abstract class MixinTileEntityCoreStabilizer extends TileEntityMachineBas
 	@Inject(method = {"updateEntity", "func_145845_h"}, at = @At("HEAD"), cancellable = true, remap = false)
 	private void dfc$update(CallbackInfo ci) {
 
+		if(worldObj != null && !worldObj.isRemote) {
+			ControlEventSystem.get(worldObj).addControllable(this);
+		}
 		if(CursedConfig.disableAddonDFC) return;
 		ci.cancel();
 
@@ -194,5 +208,63 @@ public abstract class MixinTileEntityCoreStabilizer extends TileEntityMachineBas
 		dfc$outer = buf.readInt();
 		dfc$inner = buf.readInt();
 		dfc$lensId = buf.readInt();
+	}
+
+	@Override
+	public BlockPos getControlPos() {
+		return new BlockPos(xCoord, yCoord, zCoord);
+	}
+
+	@Override
+	public World getControlWorld() {
+		return worldObj;
+	}
+
+	@Override
+	public void receiveEvent(BlockPos from, ControlEvent e) {
+		if("set_stabilizer_level".equals(e.name)) {
+			DataValue v = e.vars.get("level");
+			if(v != null) {
+				watts = MathHelper.clamp_int(Math.round(v.getNumber()), 1, 100);
+				markDirty();
+			}
+		}
+	}
+
+	@Override
+	public Map<String, DataValue> getQueryData() {
+		Map<String, DataValue> map = new HashMap<String, DataValue>();
+		map.put("active", new DataValueFloat((CursedConfig.disableAddonDFC ? beam > 0 : dfc$on) ? 1 : 0));
+		map.put("level", new DataValueFloat(watts));
+		float lensHealth = 0.0F;
+		if(slots != null && slots.length > 0 && slots[0] != null && slots[0].getItem() instanceof ItemLens) {
+			ItemLens lens = (ItemLens) slots[0].getItem();
+			lensHealth = 100.0F - ItemLens.getLensDamage(slots[0]) * 100.0F / (float) lens.maxDamage;
+		}
+		map.put("lens_health", new DataValueFloat(lensHealth));
+		map.put("core_temp", new DataValueFloat(0.0F));
+		map.put("core_stabilization", new DataValueFloat(0.0F));
+		map.put("core_energy", new DataValueFloat(0.0F));
+		map.put("core_expel", new DataValueFloat(0.0F));
+		map.put("core_potent", new DataValueFloat(0.0F));
+		map.put("core_collapse", new DataValueFloat(0.0F));
+		if(!CursedConfig.disableAddonDFC && dfc$on) {
+			TileEntityCore core = dfc$aim.findCore(this, CursedConfig.dfcComponentRange);
+			if(core instanceof IDfcCore) {
+				DfcCoreState s = ((IDfcCore) core).dfcState();
+				map.put("core_temp", new DataValueFloat((float) s.temperature));
+				map.put("core_stabilization", new DataValueFloat((float) s.stabilization));
+				map.put("core_energy", new DataValueFloat((float) (s.containedEnergy * 1_000_000.0D)));
+				map.put("core_expel", new DataValueFloat((float) (s.expellingEnergy * 1_000_000.0D)));
+				map.put("core_potent", new DataValueFloat((float) (s.potentialGain * 100.0D)));
+				map.put("core_collapse", new DataValueFloat((float) (Math.pow(s.collapsing, 4) * 100.0D)));
+			}
+		}
+		return map;
+	}
+
+	@Override
+	public List<String> getInEvents() {
+		return Collections.singletonList("set_stabilizer_level");
 	}
 }
