@@ -27,11 +27,11 @@ public class NodeGraphAdd extends NodeOutput {
 
 	@Override
 	public boolean doOutput(IControllable from, Map<String, NodeSystem> sendNodeMap, Map<String, BlockPos> positions) {
-		if (inputs.get(0) == null) return false;
+		if (inputs.get(0) == null) return true;
 		if (ctrl instanceof Graph) {
 			((Graph) ctrl).pushValue(inputs.get(0).evaluate().getNumber());
 		}
-		return false;
+		return true;
 	}
 
 	@Override

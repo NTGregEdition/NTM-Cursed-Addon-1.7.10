@@ -152,6 +152,9 @@ public class NodeFormat extends Node {
 		if (tag.hasKey("format")) {
 			format = tag.getString("format");
 			updateFormat();
+			if (!otherElements.isEmpty() && otherElements.get(0) instanceof NodeTextBox) {
+				((NodeTextBox) otherElements.get(0)).value = format;
+			}
 		}
 		super.readFromNBT(tag, sys);
 	}

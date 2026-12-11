@@ -9,6 +9,7 @@ import com.ntmcursed.CursedConfig;
 import com.ntmcursed.controlpanel.BlockControlPanel;
 import com.ntmcursed.controlpanel.ControlTorchBlock;
 import com.ntmcursed.controlpanel.ControlTorchTE;
+import com.ntmcursed.controlpanel.ItemBlockControlTorch;
 import com.ntmcursed.controlpanel.TileEntityControlPanel;
 import com.ntmcursed.dfc.CursedFluids;
 import com.ntmcursed.dfc.tile.TileCEmitter;
@@ -104,8 +105,8 @@ public final class CursedBlocks {
 		GameRegistry.registerBlock(diverter, ItemBlockDiverter.class, "tile.meteor_diverter");
 		GameRegistry.registerBlock(diverter_unlit, ItemBlockDiverter.class, "tile.meteor_diverter_unlit");
 		GameRegistry.registerBlock(control_panel_custom, "tile.control_panel_custom");
-		GameRegistry.registerBlock(control_torch, "tile.control_torch");
-		GameRegistry.registerBlock(control_torch_unlit, "tile.control_torch_unlit");
+		GameRegistry.registerBlock(control_torch, ItemBlockControlTorch.class, "tile.control_torch");
+		GameRegistry.registerBlock(control_torch_unlit, ItemBlockControlTorch.class, "tile.control_torch_unlit");
 
 		HazardSystem.register(block_welded_osmiridium, new HazardData().addEntry(HazardRegistry.DIGAMMA, 0.04F));
 		HazardSystem.register(block_xanaxium, new HazardData().addEntry(HazardRegistry.DIGAMMA, 0.04F));

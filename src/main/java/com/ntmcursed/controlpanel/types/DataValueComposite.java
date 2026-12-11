@@ -88,4 +88,16 @@ public class DataValueComposite extends DataValue {
 	public Map<String, String> snapshot() {
 		return new HashMap<String, String>(dataMap);
 	}
+
+	@Override
+	public boolean equals(Object obj) {
+		if (this == obj) return true;
+		if (!(obj instanceof DataValueComposite)) return false;
+		return dataMap.equals(((DataValueComposite) obj).dataMap);
+	}
+
+	@Override
+	public int hashCode() {
+		return dataMap.hashCode();
+	}
 }

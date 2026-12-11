@@ -89,15 +89,15 @@ public class Drawing extends Control {
 
 	@Override
 	public float[] getSize() {
-		return new float[] { width, height, 0.01F };
+		return new float[] { 1F, 1F, 0.01F };
 	}
 
 	@Override
 	public void fillBox(float[] box) {
-		box[0] = posX - 0.5F;
-		box[1] = posY - 0.5F;
-		box[2] = posX - 0.5F + width;
-		box[3] = posY - 0.5F + height;
+		box[0] = posX;
+		box[1] = posY;
+		box[2] = posX + width;
+		box[3] = posY + height;
 	}
 
 	@SideOnly(Side.CLIENT)
@@ -114,12 +114,13 @@ public class Drawing extends Control {
 		brush.addVertexWithUV(0, 0, 0, 0, 0);
 		brush.draw();
 
-		if (text != null && !text.isEmpty()) {
+		if (text != null && !text.trim().isEmpty()) {
 			GL11.glPushMatrix();
 			float s = scale / 500F;
-			GL11.glTranslatef(0.05F, 0.05F, -0.002F);
+			GL11.glTranslatef(width / 2F, height / 2F, -0.002F);
 			GL11.glScalef(s, s, s);
-			font.drawString(text, 0, 0, whiteText ? 0xFFFFFF : 0x2F2F2F, false);
+			GL11.glTranslatef(-font.getStringWidth(text) / 2.0F, 0F, 0F);
+			font.drawString(text, 0, -7 / 2, whiteText ? 0xFFFFFF : 0, false);
 			GL11.glPopMatrix();
 		}
 		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

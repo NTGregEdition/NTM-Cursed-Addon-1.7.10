@@ -15,7 +15,6 @@ import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.model.IModelCustom;
 import org.lwjgl.opengl.GL11;
@@ -42,11 +41,6 @@ public class LargeButton extends Control {
 	@Override
 	public float[] getSize() {
 		return new float[] { 6F, 6F, 0.5F };
-	}
-
-	@Override
-	public AxisAlignedBB getBoundingBox() {
-		return null;
 	}
 
 	@Override

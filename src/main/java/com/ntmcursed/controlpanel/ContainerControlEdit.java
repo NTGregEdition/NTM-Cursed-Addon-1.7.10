@@ -80,11 +80,31 @@ public class ContainerControlEdit extends Container {
 		super.onContainerClosed(playerIn);
 	}
 
+	public void setSlotsEnabled(boolean enabled) {
+		if (input != null) {
+			input.setEnabled(enabled);
+		}
+		for (SlotDisableable slot : invSlots) {
+			slot.setEnabled(enabled);
+		}
+	}
+
 	public static class SlotDisableable extends Slot {
+		private final int origX;
+		private final int origY;
 		public boolean isEnabled = false;
 
 		public SlotDisableable(IInventory inventoryIn, int index, int xPosition, int yPosition) {
 			super(inventoryIn, index, xPosition, yPosition);
+			this.origX = xPosition;
+			this.origY = yPosition;
+			setEnabled(false);
+		}
+
+		public void setEnabled(boolean enabled) {
+			this.isEnabled = enabled;
+			this.xDisplayPosition = enabled ? origX : -10000;
+			this.yDisplayPosition = enabled ? origY : -10000;
 		}
 
 		@Override

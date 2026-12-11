@@ -1,5 +1,6 @@
 package com.ntmcursed.controlpanel;
 
+import api.hbm.block.IToolable;
 import com.hbm.items.ModItems;
 import com.hbm.main.MainRegistry;
 import com.hbm.packet.PacketDispatcher;
@@ -32,7 +33,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import java.util.ArrayList;
 import java.util.Random;
 
-public class BlockControlPanel extends BlockContainer {
+public class BlockControlPanel extends BlockContainer implements IToolable {
 
 	public BlockControlPanelType panelType = BlockControlPanelType.CUSTOM_PANEL;
 
@@ -123,32 +124,43 @@ public class BlockControlPanel extends BlockContainer {
 	}
 
 	@Override
+	public boolean onScrew(World world, EntityPlayer player, int x, int y, int z, int side, float fX, float fY, float fZ, ToolType tool) {
+		if (tool != ToolType.SCREWDRIVER || !player.isSneaking()) {
+			return false;
+		}
+		int nextSlot = (player.inventory.currentItem + 1) % 9;
+		ItemStack nextStack = player.inventory.getStackInSlot(nextSlot);
+		if (nextStack != null) {
+			if (!(nextStack.getItem() instanceof ItemBlock)) {
+				return false;
+			}
+			Block skinBlock = Block.getBlockFromItem(nextStack.getItem());
+			if (skinBlock == null || skinBlock.getRenderType() != 0 || skinBlock instanceof BlockControlPanel) {
+				return false;
+			}
+		}
+		if (!world.isRemote) {
+			TileEntity te = world.getTileEntity(x, y, z);
+			if (te instanceof TileEntityControlPanel) {
+				TileEntityControlPanel panelTe = (TileEntityControlPanel) te;
+				if (nextStack == null) {
+					panelTe.setSkin(null, 0);
+				} else {
+					Block skinBlock = Block.getBlockFromItem(nextStack.getItem());
+					panelTe.setSkin(skinBlock, nextStack.getItemDamage());
+				}
+				panelTe.markDirty();
+				panelTe.sendSkinPackets();
+			}
+		}
+		return true;
+	}
+
+	@Override
 	public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX, float hitY, float hitZ) {
 		ItemStack held = player.getHeldItem();
 		if (!world.isRemote) {
 			if (isScrewdriver(held)) {
-				if (player.isSneaking()) {
-					TileEntity te = world.getTileEntity(x, y, z);
-					if (te instanceof TileEntityControlPanel) {
-						TileEntityControlPanel panelTe = (TileEntityControlPanel) te;
-						int nextSlot = (player.inventory.currentItem + 1) % 9;
-						ItemStack nextStack = player.inventory.getStackInSlot(nextSlot);
-						if (nextStack == null) {
-							panelTe.setSkin(null, 0);
-							panelTe.markDirty();
-							panelTe.sendSkinPackets();
-							return true;
-						} else if (nextStack.getItem() instanceof ItemBlock) {
-							Block skinBlock = Block.getBlockFromItem(nextStack.getItem());
-							if (skinBlock != null && skinBlock.getRenderType() == 0 && !(skinBlock instanceof BlockControlPanel)) {
-								panelTe.setSkin(skinBlock, nextStack.getItemDamage());
-								panelTe.markDirty();
-								panelTe.sendSkinPackets();
-								return true;
-							}
-						}
-					}
-				}
 				player.openGui(CursedAddon.instance, 0, world, x, y, z);
 				return true;
 			}
@@ -160,7 +172,6 @@ public class BlockControlPanel extends BlockContainer {
 					TileEntityControlPanel control = (TileEntityControlPanel) te;
 					control.updateTransform();
 					Vec3 eye = player.getPosition(1.0F);
-					eye = Vec3.createVectorHelper(eye.xCoord, eye.yCoord + (player.getEyeHeight() - player.getDefaultEyeHeight()), eye.zCoord);
 					Control ctrl = control.panel.getSelectedControl(eye, player.getLook(1.0F));
 					if (ctrl != null) {
 						ControlEvent evt = ControlEvent.newEvent("ctrl_press");

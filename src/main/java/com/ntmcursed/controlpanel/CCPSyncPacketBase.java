@@ -10,8 +10,6 @@ import net.minecraft.world.World;
 public abstract class CCPSyncPacketBase implements LeafiaCustomPacketEncoder {
 	public BlockPos pos;
 	public int idx;
-	public Control instrument;
-	public World world;
 
 	public CCPSyncPacketBase() {
 	}
@@ -27,13 +25,8 @@ public abstract class CCPSyncPacketBase implements LeafiaCustomPacketEncoder {
 		buf.writeShort(idx);
 	}
 
-	protected void readHeader(LeafiaBuf buf) {
-		pos = buf.readPos();
-		idx = buf.readShort();
-	}
-
-	protected Control resolveControl() {
-		world = CursedAddon.proxy.getClientWorld();
+	protected static Control resolveControl(BlockPos pos, int idx) {
+		World world = CursedAddon.proxy.getClientWorld();
 		if (world == null || pos == null) {
 			return null;
 		}
@@ -41,8 +34,7 @@ public abstract class CCPSyncPacketBase implements LeafiaCustomPacketEncoder {
 		if (te instanceof TileEntityControlPanel) {
 			TileEntityControlPanel ccp = (TileEntityControlPanel) te;
 			if (idx >= 0 && idx < ccp.panel.controls.size()) {
-				instrument = ccp.panel.controls.get(idx);
-				return instrument;
+				return ccp.panel.controls.get(idx);
 			}
 		}
 		return null;

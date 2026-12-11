@@ -57,6 +57,6 @@ public class NodeRoRSender extends NodeOutput {
 			}
 			RTTYSystem.broadcast(targetWorld, freq.toString(), s);
 		}
-		return false;
+		return true;
 	}
 }

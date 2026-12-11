@@ -5,7 +5,6 @@ import com.hbm.items.tool.ItemMultiDetonator;
 import com.hbm.tileentity.machine.TileEntityDummy;
 import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.ntmcursed.CursedAddon;
-import com.ntmcursed.controlpanel.ContainerControlEdit.SlotDisableable;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
@@ -336,10 +335,6 @@ public class SubElementLinker extends SubElement {
 		cont.visible = enable;
 		back.enabled = enable;
 		back.visible = enable;
-		SlotDisableable s = (SlotDisableable) gui.container.inventorySlots.get(0);
-		s.isEnabled = enable;
-		for (SlotDisableable slot : gui.container.invSlots) {
-			slot.isEnabled = enable;
-		}
+		gui.container.setSlotsEnabled(enable);
 	}
 }

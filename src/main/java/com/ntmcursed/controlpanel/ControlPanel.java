@@ -253,7 +253,7 @@ public class ControlPanel {
 		Matrix4f.transform(inv_transform, localPos, localPos);
 		Matrix4f.transform(inv_transform, localDir, localDir);
 		Vec3 start = Vec3.createVectorHelper(localPos.x, localPos.y, localPos.z);
-		localDir.scale(3);
+		localDir.scale(5.5F);
 		Vec3 end = Vec3.createVectorHelper(localPos.x + localDir.x, localPos.y + localDir.y, localPos.z + localDir.z);
 		double dist = Double.MAX_VALUE;
 		Control ctrl = null;

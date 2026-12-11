@@ -19,7 +19,6 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraftforge.client.model.IModelCustom;
@@ -51,11 +50,6 @@ public class LargeSwitch extends Control {
 	@Override
 	public float[] getSize() {
 		return new float[] { 6F, 6F, 0.5F };
-	}
-
-	@Override
-	public AxisAlignedBB getBoundingBox() {
-		return null;
 	}
 
 	@Override
@@ -133,12 +127,13 @@ public class LargeSwitch extends Control {
 		@Override
 		@Nullable
 		public Consumer<MessageContext> decode(LeafiaBuf buf) {
-			readHeader(buf);
+			final BlockPos targetPos = buf.readPos();
+			final int targetIdx = buf.readShort();
 			final float level = buf.readFloat();
 			return new Consumer<MessageContext>() {
 				@Override
 				public void accept(MessageContext ctx) {
-					Control instrument = resolveControl();
+					Control instrument = resolveControl(targetPos, targetIdx);
 					if (instrument instanceof LargeSwitch) {
 						((LargeSwitch) instrument).curLevel = level;
 					}

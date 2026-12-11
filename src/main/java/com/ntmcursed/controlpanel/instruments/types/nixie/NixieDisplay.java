@@ -65,36 +65,33 @@ public class NixieDisplay extends Control {
 
 	@Override
 	public float[] getSize() {
-		return new float[] { 1.75F, 1.388F, 0.4F };
+		return new float[] { 1.75F, 2.5F, 0.0625F };
 	}
 
 	@Override
 	public void fillBox(float[] box) {
-		float halfH = getSize()[1] / 2F;
-		float padding = (1.75F - 1F) / 2F;
-		box[0] = posX - 0.5F - padding;
-		box[1] = posY - halfH;
-		box[2] = posX + length - 0.5F + padding;
-		box[3] = posY + halfH;
+		box[0] = posX;
+		box[1] = posY;
+		box[2] = posX + 1.75F + length - 1;
+		box[3] = posY + 2.5F;
 	}
 
 	@SideOnly(Side.CLIENT)
-	private void drawGlyph(FontRenderer font, float size, String s) {
+	private void drawGlyph(FontRenderer font, float div, String s) {
 		if (s == null || s.isEmpty()) return;
-		float scale = size * 0.01F;
+		float scale = 1.0F / div;
 		float w = font.getStringWidth(s);
-		float h = font.FONT_HEIGHT;
-		int col = 0xFFFF6E14;
-		float sc = 0.35F;
+		int col = 0xFFA746;
+		float sc = 0.25F;
 
 		GL11.glPushMatrix();
 		GL11.glScalef(scale, scale, scale);
-		GL11.glTranslatef(-w / 2F, -h / 2F, 0F);
+		GL11.glTranslatef(-w / 2F + 0.5F, -7F / 2F, 0F);
 
-		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
 		font.drawString(s, 0, 0, col);
 
-		int haloCol = 0x44FF5A0A;
+		int haloCol = 0x724615;
 		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
 
 		GL11.glPushMatrix();

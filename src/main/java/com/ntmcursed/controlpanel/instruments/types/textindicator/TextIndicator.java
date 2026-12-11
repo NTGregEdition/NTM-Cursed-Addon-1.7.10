@@ -34,6 +34,7 @@ import java.util.function.Consumer;
 
 public class TextIndicator extends Control {
 
+	private static final ResourceLocation SOLID = new ResourceLocation(CursedAddon.MODID, "textures/solid.png");
 	private static final ResourceLocation TEX_BASE = new ResourceLocation(CursedAddon.MODID, "textures/models/control_panel/instruments/textindicator.png");
 	private static final ResourceLocation TEX_LIGHT = new ResourceLocation(CursedAddon.MODID, "textures/models/control_panel/instruments/textindicator_light.png");
 
@@ -87,35 +88,41 @@ public class TextIndicator extends Control {
 
 	@Override
 	public float[] getSize() {
-		return new float[] { 4.5F, 1.9F, 0.375F };
+		return new float[] { 6.75F / 1.5F, 1.8F, 0.375F / 1.5F };
 	}
 
 	@Override
 	@SideOnly(Side.CLIENT)
 	public void render() {
 		GL11.glShadeModel(GL11.GL_SMOOTH);
+		GL11.glColor4f(1F, 1F, 1F, 1F);
 		TextureManager texmg = Minecraft.getMinecraft().getTextureManager();
 		FontRenderer font = Minecraft.getMinecraft().fontRenderer;
 		HFRWavefrontObjectVBO mdl = (HFRWavefrontObjectVBO) getModel();
 
 		GL11.glPushMatrix();
 		GL11.glTranslatef(posX, 0F, posY);
+		GL11.glScalef(1F / 1.5F, 1F / 1.5F, 1F / 1.5F);
 
-		texmg.bindTexture(TEX_BASE);
-		GL11.glColor4f(1F, 1F, 1F, 1F);
-		mdl.renderPart("Plane");
+		texmg.bindTexture(SOLID);
+		GL11.glColor4f(0.29F, 0.29F, 0.29F, 1F);
+		mdl.renderAllExcept("Plane.001");
 
-		float offset = 60F;
 		float lX = OpenGlHelper.lastBrightnessX;
 		float lY = OpenGlHelper.lastBrightnessY;
-		if (current > 0) {
-			OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
-		}
-		GL11.glColor4f(red / 255F * 0.35F, green / 255F * 0.35F, blue / 255F * 0.35F, 1F);
+		texmg.bindTexture(TEX_LIGHT);
+		float offset = 20F;
+		GL11.glColor4f(
+				red / (255F + offset) * 0.25F + offset / 255F,
+				green / (255F + offset) * 0.25F + offset / 255F,
+				blue / (255F + offset) * 0.25F + offset / 255F,
+				1F
+		);
 		mdl.renderPart("Plane.001");
 
-		texmg.bindTexture(TEX_LIGHT);
+		offset = 80F;
 		GL11.glEnable(GL11.GL_BLEND);
+		OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
 		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
 		GL11.glTranslatef(0F, 0.001F, 0F);
 		GL11.glColor4f(
@@ -193,12 +200,13 @@ public class TextIndicator extends Control {
 		@Override
 		@Nullable
 		public Consumer<MessageContext> decode(LeafiaBuf buf) {
-			readHeader(buf);
+			final BlockPos targetPos = buf.readPos();
+			final int targetIdx = buf.readShort();
 			final int value = buf.readByte();
 			return new Consumer<MessageContext>() {
 				@Override
 				public void accept(MessageContext ctx) {
-					Control instrument = resolveControl();
+					Control instrument = resolveControl(targetPos, targetIdx);
 					if (instrument instanceof TextIndicator) {
 						((TextIndicator) instrument).current = value;
 					}

@@ -22,6 +22,9 @@ import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GLAllocation;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagFloat;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
@@ -183,14 +186,6 @@ public class Graph extends Control {
 	}
 
 	@Override
-	public void fillBox(float[] box) {
-		box[0] = posX - width / 2F - borderThickness;
-		box[1] = posY - height / 2F - borderThickness;
-		box[2] = posX + width / 2F + borderThickness;
-		box[3] = posY + height / 2F + borderThickness;
-	}
-
-	@Override
 	public AxisAlignedBB getBoundingBox() {
 		return null;
 	}
@@ -231,7 +226,8 @@ public class Graph extends Control {
 		@Override
 		@Nullable
 		public Consumer<MessageContext> decode(LeafiaBuf buf) {
-			readHeader(buf);
+			final BlockPos targetPos = buf.readPos();
+			final int targetIdx = buf.readShort();
 			int len = Math.max(0, buf.readShort());
 			final double[] values = new double[len];
 			for (int i = 0; i < len; i++) {
@@ -240,7 +236,7 @@ public class Graph extends Control {
 			return new Consumer<MessageContext>() {
 				@Override
 				public void accept(MessageContext ctx) {
-					Control instrument = resolveControl();
+					Control instrument = resolveControl(targetPos, targetIdx);
 					if (instrument instanceof Graph) {
 						((Graph) instrument).values = values;
 					}
@@ -497,5 +493,30 @@ public class Graph extends Control {
 
 	@Override
 	public void populateDefaultNodes(List<ControlEvent> receiveEvents) {
+	}
+
+	@Override
+	public void readFromNBT(NBTTagCompound tag) {
+		super.readFromNBT(tag);
+		if (tag.hasKey("graphData")) {
+			NBTTagList list = tag.getTagList("graphData", 5);
+			if (list.tagCount() != segments) {
+				return;
+			}
+			rebuildArray();
+			for (int i = 0; i < list.tagCount(); i++) {
+				values[i] = list.func_150308_e(i);
+			}
+		}
+	}
+
+	@Override
+	public NBTTagCompound writeToNBT(NBTTagCompound tag) {
+		NBTTagList list = new NBTTagList();
+		for (double value : values) {
+			list.appendTag(new NBTTagFloat((float) value));
+		}
+		tag.setTag("graphData", list);
+		return super.writeToNBT(tag);
 	}
 }

@@ -53,7 +53,6 @@ public final class CursedOreDict {
 		MYSTICITE.ingot(CursedItems.ingot_mysticite);
 		MYSTICITE.plate(CursedItems.plate_mysticite);
 		TNALLOY.ingot(CursedItems.ingot_tnalloy);
-		OreDictManager.ANY_RESISTANTALLOY.addFrames(TNALLOY);
 		CH.ingot(CursedItems.ingot_chydalium);
 		CH.dust(CursedItems.powder_chydalium);
 		CH.makeObject(BILLET, CursedItems.billet_chydalium);
@@ -61,5 +60,15 @@ public final class CursedOreDict {
 
 	public static void registerGroups() {
 		ANY_ULTRAALLOY.addPrefix(INGOT, true).addPrefix(LIGHTRECEIVER, true).addPrefix(PLATE, true);
+		OreDictManager.ANY_RESISTANTALLOY.addFrames(TNALLOY)
+				.addPrefix(INGOT, true)
+				.addPrefix(DUST, true)
+				.addPrefix(CASTPLATE, true)
+				.addPrefix(WELDEDPLATE, true)
+				.addPrefix(BLOCK, true)
+				.addPrefix(LIGHTBARREL, true)
+				.addPrefix(HEAVYBARREL, true)
+				.addPrefix(LIGHTRECEIVER, true)
+				.addPrefix(HEAVYRECEIVER, true);
 	}
 }

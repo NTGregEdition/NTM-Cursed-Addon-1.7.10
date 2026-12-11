@@ -44,7 +44,7 @@ public class AddonNodeLoader implements INodeLoader {
 			case "leafia_sr_latch":
 				return new NodeSRLatch(0, 0);
 			case "leafia_ror_receiver":
-				return new NodeRoRReceiver(0, 0, world);
+				return new NodeRoRReceiver(0, 0, world, nodeSystem.parent);
 			case "leafia_ror_sender":
 				return new NodeRoRSender(0, 0, world);
 			case "addString":
@@ -62,9 +62,9 @@ public class AddonNodeLoader implements INodeLoader {
 			case "leafia_parse_float":
 				return new NodeParseFloat(0, 0);
 			case "leafia_rng":
-				return new NodeRNG(0, 0, world);
+				return new NodeRNG(0, 0, world, nodeSystem.parent);
 			case "leafia_rng_d":
-				return new NodeRNGDecimal(0, 0, world);
+				return new NodeRNGDecimal(0, 0, world, nodeSystem.parent);
 			case "leafia_summarizer":
 				return new NodeSummarizer(0, 0);
 			case "leafia_ic10":

@@ -66,7 +66,7 @@ public class KnobControl extends Control {
 		FontRenderer font = Minecraft.getMinecraft().fontRenderer;
 
 		int value = (int) getVar("value").getNumber();
-		int positions = 11;
+		int posCount = Math.max(2, this.positions);
 
 		GL11.glPushMatrix();
 		GL11.glTranslatef(posX, 0.0F, posY);
@@ -76,7 +76,7 @@ public class KnobControl extends Control {
 
 		GL11.glPushMatrix();
 		GL11.glTranslatef(posX, -0.04F, posY);
-		GL11.glRotatef(-(value * (360F / 11F)), 0.0F, 1.0F, 0.0F);
+		GL11.glRotatef(-(value * (360F / (float) posCount)), 0.0F, 1.0F, 0.0F);
 		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 		model.renderPart("knob");
 		GL11.glPopMatrix();
@@ -87,12 +87,12 @@ public class KnobControl extends Control {
 		GL11.glRotatef(90.0F, 1.0F, 0.0F, 0.0F);
 		GL11.glColor3f(0.0F, 0.0F, -1.0F);
 
-		for (int i = 0; i < positions; i++) {
-			double angle = (Math.PI * 2) / positions * i;
+		for (int i = 0; i < posCount; i++) {
+			double angle = (Math.PI * 2) / posCount * i;
 			float r = 28.0F;
 			double x = r * Math.cos(angle - Math.PI / 2);
 			double y = r * Math.sin(angle - Math.PI / 2);
-			float xOffset = (i == 10 ? -6.5F : -2.5F);
+			float xOffset = (i >= 10 ? -6.5F : -2.5F);
 			ControlRenderHelper.drawString(font, Integer.toString(i), (float) (xOffset + x), (float) (-3.0F + y), 0x282828, false);
 		}
 

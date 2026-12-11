@@ -36,6 +36,14 @@ public abstract class MixinTileEntityMachineSiren extends TileEntity implements 
 	@Unique private boolean ntmcursed$ctrlActive = false;
 
 	@Override
+	public void invalidate() {
+		super.invalidate();
+		if(this.worldObj != null && !this.worldObj.isRemote) {
+			ControlEventSystem.get(this.worldObj).removeControllable(this);
+		}
+	}
+
+	@Override
 	public void onChunkUnload() {
 		super.onChunkUnload();
 		if(this.worldObj != null && !this.worldObj.isRemote) {

@@ -116,6 +116,7 @@ public class ControlPanelUpdatePacket implements IMessage {
 			try {
 				if (fullNbt != null) {
 					control.readFromNBT(fullNbt);
+					((TileEntityControlPanel) te).updateTransform();
 				}
 			} catch (Exception e) {
 				MainRegistry.logger.catching(e);

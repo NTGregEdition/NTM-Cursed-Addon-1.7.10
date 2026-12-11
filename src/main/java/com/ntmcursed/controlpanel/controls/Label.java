@@ -26,8 +26,8 @@ public class Label extends Control {
 	private String text = "label";
 	private int scale = 25;
 
-	float width = 0;
-	float height = 0;
+	float width = 30;
+	float height = 9;
 
 	public Label(String name, String registryName, ControlPanel panel) {
 		super(name, registryName, panel);
@@ -75,6 +75,7 @@ public class Label extends Control {
 				color[2] = e.getValue().getNumber();
 			} else if ("text".equals(key)) {
 				text = e.getValue().toString();
+				width = Math.max(6, text.length() * 6);
 			} else if ("scale".equals(key)) {
 				scale = (int) e.getValue().getNumber();
 			}
@@ -142,6 +143,8 @@ public class Label extends Control {
 	public void renderControl(float[] renderBox, Control selectedControl, GuiControlEdit gui) {
 		String lblText = getConfigs().get("text").toString();
 		float sc = getConfigs().get("scale").getNumber() / 500F;
+		width = gui.getFontRenderer().getStringWidth(lblText);
+		height = gui.getFontRenderer().FONT_HEIGHT;
 
 		int r = (int) (getConfigs().get("colorR").getNumber() * 255);
 		int g = (int) (getConfigs().get("colorG").getNumber() * 255 * ((this == selectedControl) ? .5F : 1F));

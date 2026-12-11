@@ -3,8 +3,10 @@ package com.ntmcursed.controlpanel.client;
 import com.hbm.render.item.ItemRenderBase;
 import com.ntmcursed.ClientProxy;
 import com.ntmcursed.CursedAddon;
+import com.ntmcursed.controlpanel.Control;
 import com.ntmcursed.controlpanel.ControlPanel;
 import com.ntmcursed.controlpanel.TileEntityControlPanel;
+import com.ntmcursed.controlpanel.instruments.types.nixie.NixieDisplay;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
@@ -32,6 +34,9 @@ public class RenderControlPanel extends TileEntitySpecialRenderer {
 
 		GL11.glPushMatrix();
 
+		renderControlsByInsetType(te, x, y, z, true);
+		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+
 		switch (te.panelType) {
 			case CUSTOM_PANEL:
 				renderCustomPanel(te, x, y, z, partialTicks);
@@ -41,6 +46,12 @@ public class RenderControlPanel extends TileEntitySpecialRenderer {
 				break;
 		}
 
+		renderControlsByInsetType(te, x, y, z, false);
+
+		GL11.glPopMatrix();
+	}
+
+	private static void renderControlsByInsetType(TileEntityControlPanel te, double x, double y, double z, boolean insetPass) {
 		GL11.glEnable(GL12.GL_RESCALE_NORMAL);
 		GL11.glPushMatrix();
 		GL11.glTranslated(x, y, z);
@@ -51,11 +62,19 @@ public class RenderControlPanel extends TileEntitySpecialRenderer {
 			ClientProxy.AUX_GL_BUFFER.rewind();
 			GL11.glMultMatrix(ClientProxy.AUX_GL_BUFFER);
 		}
-		te.panel.render();
+		for (Control control : te.panel.controls) {
+			if ((control instanceof NixieDisplay) != insetPass) {
+				continue;
+			}
+			float width = control.getSize()[0];
+			float length = control.getSize()[1];
+			GL11.glPushMatrix();
+			GL11.glTranslatef(((width > 1 ? Math.abs(1 - width) / 2 : (width - 1) / 2)), 0, ((length > 1) ? Math.abs(1 - length) / 2 : (length - 1) / 2));
+			control.render();
+			GL11.glPopMatrix();
+		}
 		GL11.glPopMatrix();
 		GL11.glDisable(GL12.GL_RESCALE_NORMAL);
-
-		GL11.glPopMatrix();
 	}
 
 	public static class ItemRender extends ItemRenderBase {
