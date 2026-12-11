@@ -17,7 +17,3 @@ Nothing in this source was compiled or run by the author of the port.
 
 `dfcRework` off leaves NTM's own DFC untouched. `componentRange` (default 50) is how far the DFC parts search for the core.
 `screenShake` and `shakeScale` control the camera shake, `postEffects` the screen blur and bloom that go with it (needs OpenGL 2.0).
-
-## Licensing
-
-See `NOTICE`.
