@@ -91,14 +91,25 @@ import com.ntmcursed.init.Wave2BombsRegistrar;
 import com.ntmcursed.init.Wave2PwrCoreRegistrar;
 import com.ntmcursed.init.Wave2PwrUiRegistrar;
 import com.ntmcursed.init.Wave2ZirnoxRegistrar;
+import com.ntmcursed.init.Wave3AmsRegistrar;
+import com.ntmcursed.init.Wave3AprRegistrar;
+import com.ntmcursed.init.Wave3ElevatorRegistrar;
+import com.ntmcursed.init.Wave3HeatexRegistrar;
 import com.ntmcursed.init.Wave3LftrRegistrar;
+import com.ntmcursed.init.Wave3MixingVatRegistrar;
+import com.ntmcursed.init.Wave3ModularTurbineRegistrar;
 import com.ntmcursed.contents.effects.folkvangr.EntityNukeFolkvangr;
 import com.ntmcursed.contents.effects.nuke.NukeLCA;
 import com.ntmcursed.contents.effects.torex.LCETorex;
+import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity;
+import com.ntmcursed.contents.machines.elevators.weight.EvWeightEntity;
+import com.ntmcursed.contents.machines.misc.modular_turbine.core.MTCoreTE;
 import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.terminal.PWRTerminalTE;
 import com.ntmcursed.contents.machines.reactors.pwr.debris.PWRDebrisCrafting;
 import com.ntmcursed.contents.machines.reactors.pwr.debris.PWRDebrisEntity;
 import com.ntmcursed.unsorted.fluids.CursedFluidCompat.MSRFuel;
+import com.hbm.inventory.recipes.SolderingRecipes;
+import com.hbm.inventory.recipes.SolderingRecipes.SolderingRecipe;
 import com.ntmcursed.net.FxSender;
 import com.ntmcursed.test.ipc.TestIpcProtocol;
 import com.ntmcursed.test.ipc.TestIpcProtocol.TestCommandHandler;
@@ -320,6 +331,27 @@ public final class ServerTestCommands {
 			@Override
 			public JsonObject handle(JsonObject args) {
 				return handleCleanupWave2Entities(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("verifyWave3Registries", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleVerifyWave3Registries();
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("placeWave3Showcase", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handlePlaceWave3Showcase(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("cleanupWave3Entities", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleCleanupWave3Entities(args);
 			}
 		});
 
@@ -2140,6 +2172,284 @@ public final class ServerTestCommands {
 		List<Entity> loaded = new ArrayList<Entity>((List<Entity>) world.loadedEntityList);
 		for (Entity e : loaded) {
 			if (e instanceof PWRDebrisEntity || e instanceof EntityNukeFolkvangr || e instanceof LCETorex || e instanceof NukeLCA) {
+				e.setDead();
+				removed++;
+			}
+		}
+		JsonObject out = new JsonObject();
+		out.addProperty("removedCount", removed);
+		return out;
+	}
+
+	private static JsonObject handleVerifyWave3Registries() {
+		Block[] wave3Blocks = new Block[] {
+				Wave3MixingVatRegistrar.mixingvat,
+				Wave3HeatexRegistrar.coolant_heatex,
+				Wave3AprRegistrar.apr_core,
+				Wave3AprRegistrar.apr_component,
+				Wave3AprRegistrar.apr_port,
+				Wave3AprRegistrar.apr_outlet,
+				Wave3AmsRegistrar.ams_base,
+				Wave3AmsRegistrar.ams_emitter,
+				Wave3AmsRegistrar.ams_limiter,
+				Wave3AmsRegistrar.amsp_analyzer,
+				Wave3AmsRegistrar.amsp_receiver,
+				Wave3ModularTurbineRegistrar.deco_turbine,
+				Wave3ModularTurbineRegistrar.power_port,
+				Wave3ModularTurbineRegistrar.core,
+				Wave3ModularTurbineRegistrar.shaft,
+				Wave3ModularTurbineRegistrar.blades2x2,
+				Wave3ModularTurbineRegistrar.blades3x3,
+				Wave3ModularTurbineRegistrar.blades5x5,
+				Wave3ModularTurbineRegistrar.blades7x7,
+				Wave3ModularTurbineRegistrar.blades9x9,
+				Wave3ModularTurbineRegistrar.blades2x2_glass,
+				Wave3ModularTurbineRegistrar.blades3x3_glass,
+				Wave3ModularTurbineRegistrar.blades5x5_glass,
+				Wave3ModularTurbineRegistrar.blades7x7_glass,
+				Wave3ModularTurbineRegistrar.blades9x9_glass,
+				Wave3ModularTurbineRegistrar.blades2x2_smooth,
+				Wave3ModularTurbineRegistrar.blades3x3_smooth,
+				Wave3ModularTurbineRegistrar.blades5x5_smooth,
+				Wave3ModularTurbineRegistrar.blades7x7_smooth,
+				Wave3ModularTurbineRegistrar.blades9x9_smooth,
+				Wave3ModularTurbineRegistrar.blades2x2_glass_smooth,
+				Wave3ModularTurbineRegistrar.blades3x3_glass_smooth,
+				Wave3ModularTurbineRegistrar.blades5x5_glass_smooth,
+				Wave3ModularTurbineRegistrar.blades7x7_glass_smooth,
+				Wave3ModularTurbineRegistrar.blades9x9_glass_smooth,
+				Wave3ModularTurbineRegistrar.separator3x3,
+				Wave3ModularTurbineRegistrar.separator5x5,
+				Wave3ModularTurbineRegistrar.separator7x7,
+				Wave3ModularTurbineRegistrar.separator9x9,
+				Wave3ModularTurbineRegistrar.port3x3_top,
+				Wave3ModularTurbineRegistrar.port5x5_top,
+				Wave3ModularTurbineRegistrar.port7x7_top,
+				Wave3ModularTurbineRegistrar.port9x9_top,
+				Wave3ModularTurbineRegistrar.port3x3_side,
+				Wave3ModularTurbineRegistrar.port5x5_side,
+				Wave3ModularTurbineRegistrar.port7x7_side,
+				Wave3ModularTurbineRegistrar.port9x9_side,
+				Wave3ModularTurbineRegistrar.port3x3_inline,
+				Wave3ModularTurbineRegistrar.port5x5_inline,
+				Wave3ModularTurbineRegistrar.port7x7_inline,
+				Wave3ModularTurbineRegistrar.port9x9_inline,
+				Wave3ModularTurbineRegistrar.flywheel2x2,
+				Wave3ModularTurbineRegistrar.flywheel3x3,
+				Wave3ModularTurbineRegistrar.flywheel5x5,
+				Wave3ModularTurbineRegistrar.flywheel7x7,
+				Wave3ModularTurbineRegistrar.flywheel9x9,
+				Wave3ModularTurbineRegistrar.generator3x3,
+				Wave3ElevatorRegistrar.elevator_pulley,
+				Wave3ElevatorRegistrar.elevator_shaft,
+				Wave3ElevatorRegistrar.elevator_buffer,
+				Wave3ElevatorRegistrar.elevator_s6floor,
+				Wave3ElevatorRegistrar.elevator_skyliftfloor,
+				Wave3ElevatorRegistrar.elevator_light
+		};
+		for (int i = 0; i < wave3Blocks.length; i++) {
+			Block b = wave3Blocks[i];
+			if (b == null || Block.blockRegistry.getNameForObject(b) == null) {
+				throw new AssertionError("Wave3 block index " + i + " not registered: " + b);
+			}
+		}
+
+		Item[] wave3Items = new Item[] {
+				Wave3ElevatorRegistrar.ev_chip_s6,
+				Wave3ElevatorRegistrar.ev_chip_skylift,
+				Wave3ElevatorRegistrar.ev_s6floor,
+				Wave3ElevatorRegistrar.ev_s6ceiling,
+				Wave3ElevatorRegistrar.ev_s6door,
+				Wave3ElevatorRegistrar.ev_s6wall,
+				Wave3ElevatorRegistrar.ev_s6window,
+				Wave3ElevatorRegistrar.ev_skyliftdoor,
+				Wave3ElevatorRegistrar.ev_spawn,
+				Wave3ElevatorRegistrar.weight_spawn,
+				Wave3ElevatorRegistrar.ev_radio
+		};
+		for (int i = 0; i < wave3Items.length; i++) {
+			Item item = wave3Items[i];
+			if (item == null || Item.itemRegistry.getNameForObject(item) == null) {
+				throw new AssertionError("Wave3 item index " + i + " not registered: " + item);
+			}
+		}
+
+		List<Class<? extends Entity>> wave3Entities = Arrays.<Class<? extends Entity>>asList(
+				ElevatorEntity.class,
+				EvWeightEntity.class
+		);
+		for (Class<? extends Entity> cls : wave3Entities) {
+			if (EntityRegistry.instance().lookupModSpawn(cls, false) == null) {
+				throw new AssertionError("Wave3 entity not registered: " + cls.getName());
+			}
+		}
+
+		if (MTCoreTE.steamTypes.size() < 6) {
+			throw new AssertionError("Expected >= 6 MTCoreTE.steamTypes, got " + MTCoreTE.steamTypes.size());
+		}
+
+		boolean hasS6Soldering = false;
+		boolean hasSkyliftSoldering = false;
+		if (SolderingRecipes.recipes != null) {
+			for (SolderingRecipe r : SolderingRecipes.recipes) {
+				if (r != null && r.output != null) {
+					if (r.output.getItem() == Wave3ElevatorRegistrar.ev_chip_s6) hasS6Soldering = true;
+					if (r.output.getItem() == Wave3ElevatorRegistrar.ev_chip_skylift) hasSkyliftSoldering = true;
+				}
+			}
+		}
+		if (!hasS6Soldering || !hasSkyliftSoldering) {
+			throw new AssertionError("Missing AddonSolderingRecipes: s6=" + hasS6Soldering + ", skylift=" + hasSkyliftSoldering);
+		}
+
+		String[] expectedAssembler = new String[] {
+				"ass.leafia.msr_heatex",
+				"ass.leafia.apr_core",
+				"ass.leafia.apr_component.support",
+				"ass.leafia.apr_port",
+				"ass.leafia.apr_outlet",
+				"ass.leafia.ams_base",
+				"ass.leafia.ams_emitter",
+				"ass.leafia.ams_stabilizer",
+				"ass.leafia.elevator_pulley",
+				"ass.leafia.elevator_floor_s6",
+				"ass.leafia.ev_s6wall"
+		};
+		for (String id : expectedAssembler) {
+			if (!AssemblyMachineRecipes.INSTANCE.recipeNameMap.containsKey(id)) {
+				throw new AssertionError("Missing Wave3 assembler recipe: " + id);
+			}
+		}
+
+		JsonObject out = new JsonObject();
+		out.addProperty("blockCount", wave3Blocks.length);
+		out.addProperty("itemCount", wave3Items.length);
+		out.addProperty("entityCount", wave3Entities.size());
+		out.addProperty("steamTypeCount", MTCoreTE.steamTypes.size());
+		out.addProperty("solderingCount", SolderingRecipes.recipes != null ? SolderingRecipes.recipes.size() : 0);
+		out.addProperty("assemblerOk", true);
+		return out;
+	}
+
+	private static JsonObject handlePlaceWave3Showcase(JsonObject args) {
+		JsonObject resetArgs = new JsonObject();
+		resetArgs.addProperty("minX", -28);
+		resetArgs.addProperty("maxX", 28);
+		resetArgs.addProperty("minY", 4);
+		resetArgs.addProperty("maxY", 20);
+		resetArgs.addProperty("minZ", -24);
+		resetArgs.addProperty("maxZ", 16);
+		handleResetArena(resetArgs);
+
+		WorldServer world = requireWorld(args);
+		EntityPlayerMP placer = findPlayer(args);
+		if (placer != null) {
+			placer.rotationYaw = 180.0F;
+			placer.rotationPitch = 10.0F;
+		}
+
+		JsonObject coords = new JsonObject();
+
+		// Row 1 (z = -15): MixingVat, CoolantHeatex, APR Core + Port + Outlet + Component metas 0..7
+		addCoreCoord(coords, "mixingvat", placeBlockOrDummyable(world, placer, Wave3MixingVatRegistrar.mixingvat, -16, 4, -15, 0));
+		addCoreCoord(coords, "coolant_heatex", placeBlockOrDummyable(world, placer, Wave3HeatexRegistrar.coolant_heatex, -8, 4, -15, 0));
+		addCoreCoord(coords, "apr_core", placeBlockOrDummyable(world, placer, Wave3AprRegistrar.apr_core, 2, 4, -15, 0));
+		addCoreCoord(coords, "apr_port", placeBlockOrDummyable(world, placer, Wave3AprRegistrar.apr_port, 7, 4, -15, 0));
+		addCoreCoord(coords, "apr_outlet", placeBlockOrDummyable(world, placer, Wave3AprRegistrar.apr_outlet, 9, 4, -15, 0));
+		for (int meta = 0; meta < 8; meta++) {
+			world.setBlock(11 + meta, 4, -15, Wave3AprRegistrar.apr_component, meta, 3);
+		}
+
+		// Row 2 (z = -2): AMS Base, Emitter, Stabilizer, AMSP Receiver + Analyzer, Modular Turbine line, Elevators
+		addCoreCoord(coords, "ams_base", placeBlockOrDummyable(world, placer, Wave3AmsRegistrar.ams_base, -20, 4, -2, 0));
+		addCoreCoord(coords, "ams_emitter", placeBlockOrDummyable(world, placer, Wave3AmsRegistrar.ams_emitter, -14, 4, -2, 0));
+		addCoreCoord(coords, "ams_limiter", placeBlockOrDummyable(world, placer, Wave3AmsRegistrar.ams_limiter, -8, 4, -2, 0));
+		addCoreCoord(coords, "amsp_receiver", placeBlockOrDummyable(world, placer, Wave3AmsRegistrar.amsp_receiver, 0, 4, -2, 0));
+		addCoreCoord(coords, "amsp_analyzer", placeBlockOrDummyable(world, placer, Wave3AmsRegistrar.amsp_analyzer, 0, 14, -2, 0));
+
+		addCoreCoord(coords, "deco_turbine", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.deco_turbine, 6, 4, -2, 0));
+		addCoreCoord(coords, "mt_core", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.core, 10, 5, 0, 0));
+		addCoreCoord(coords, "mt_power_port", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.power_port, 10, 4, 0, 0));
+		addCoreCoord(coords, "mt_port_top", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.port3x3_top, 10, 4, -1, 0));
+		addCoreCoord(coords, "mt_blades", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.blades3x3, 10, 4, -2, 0));
+		addCoreCoord(coords, "mt_separator", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.separator3x3, 10, 4, -3, 0));
+		addCoreCoord(coords, "mt_flywheel", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.flywheel3x3, 10, 4, -4, 0));
+		addCoreCoord(coords, "mt_generator", placeBlockOrDummyable(world, placer, Wave3ModularTurbineRegistrar.generator3x3, 10, 4, -5, 0));
+
+		// Elevators: Buffer + Pulley + Shaft column + S6 Floor + Skylift Floor + Cab + Counterweight
+		addCoreCoord(coords, "elevator_buffer", placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_buffer, 18, 4, -2, 0));
+		if (placer != null) {
+			placer.rotationYaw = 0.0F;
+		}
+		addCoreCoord(coords, "elevator_pulley", placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_pulley, 18, 12, -2, 0));
+		for (int sy = 4; sy <= 11; sy++) {
+			world.setBlock(19, sy, -2, Wave3ElevatorRegistrar.elevator_shaft, 1, 3);
+		}
+		if (placer != null) {
+			placer.rotationYaw = 180.0F;
+		}
+		addCoreCoord(coords, "elevator_s6floor", placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_s6floor, 18, 4, 0, 0));
+		addCoreCoord(coords, "elevator_skyliftfloor", placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_skyliftfloor, 23, 4, -2, 0));
+
+		ElevatorEntity cab = new ElevatorEntity(world);
+		cab.setLocationAndAngles(18.5D, 7.5D, -1.5D, 0.0F, 0.0F);
+		world.spawnEntityInWorld(cab);
+		cab.onUpdate();
+
+		EvWeightEntity weight = new EvWeightEntity(world);
+		weight.setLocationAndAngles(19.5D, 8.0D, -1.5D, 0.0F, 0.0F);
+		world.spawnEntityInWorld(weight);
+		weight.onEntityUpdate();
+
+		if (!cab.isEntityAlive() || !weight.isEntityAlive()) {
+			throw new AssertionError("Wave3 elevator entities failed to stay alive: cab=" + cab.isEntityAlive() + ", weight=" + weight.isEntityAlive());
+		}
+
+		String[][] expectedTEs = new String[][] {
+				{"mixingvat", "com.ntmcursed.contents.machines.processing.mixingvat.MixingVatTE"},
+				{"coolant_heatex", "com.ntmcursed.contents.machines.misc.heatex.CoolantHeatexTE"},
+				{"apr_core", "com.ntmcursed.contents.machines.reactors.apr.blocks.core.APRCoreTE"},
+				{"apr_port", "com.ntmcursed.contents.machines.reactors.apr.blocks.port.APRFluidIOTE"},
+				{"apr_outlet", "com.ntmcursed.contents.machines.reactors.apr.blocks.outlet.APRPowerOutletTE"},
+				{"ams_base", "com.ntmcursed.contents.machines.powercores.ams.base.AMSBaseTE"},
+				{"ams_emitter", "com.ntmcursed.contents.machines.powercores.ams.emitter.AMSEmitterTE"},
+				{"ams_limiter", "com.ntmcursed.contents.machines.powercores.ams.stabilizer.AMSStabilizerTE"},
+				{"amsp_receiver", "com.ntmcursed.contents.machines.research.amsp.receiver.AMSPReceiverTE"},
+				{"amsp_analyzer", "com.ntmcursed.contents.machines.research.amsp.analyzer.AMSPAnalyzerTE"},
+				{"mt_core", "com.ntmcursed.contents.machines.misc.modular_turbine.core.MTCoreTE"},
+				{"mt_power_port", "com.ntmcursed.contents.machines.misc.modular_turbine.power_port.MTPowerPortTE"},
+				{"mt_port_top", "com.ntmcursed.contents.machines.misc.modular_turbine.ports.MTComponentPortTE"},
+				{"mt_blades", "com.ntmcursed.contents.machines.misc.modular_turbine.ModularTurbineComponentTE"},
+				{"mt_flywheel", "com.ntmcursed.contents.machines.misc.modular_turbine.flywheel.MTFlywheelTE"},
+				{"elevator_buffer", "com.ntmcursed.contents.machines.elevators.EvBufferTE"},
+				{"elevator_pulley", "com.ntmcursed.contents.machines.elevators.EvPulleyTE"},
+				{"elevator_s6floor", "com.ntmcursed.contents.machines.elevators.floors.EvFloorTE"},
+				{"elevator_skyliftfloor", "com.ntmcursed.contents.machines.elevators.floors.EvFloorTE"}
+		};
+		for (String[] spec : expectedTEs) {
+			JsonObject pos = coords.getAsJsonObject(spec[0]);
+			TileEntity te = world.getTileEntity(pos.get("x").getAsInt(), pos.get("y").getAsInt(), pos.get("z").getAsInt());
+			if (te == null || !spec[1].equals(te.getClass().getName())) {
+				throw new AssertionError("Wave3 showcase TE mismatch for " + spec[0] + ": expected " + spec[1] + " got " + (te != null ? te.getClass().getName() : "null"));
+			}
+			te.updateEntity();
+		}
+
+		JsonObject out = new JsonObject();
+		out.add("coords", coords);
+		out.addProperty("verifiedTeCount", expectedTEs.length);
+		out.addProperty("elevatorId", cab.getEntityId());
+		out.addProperty("weightId", weight.getEntityId());
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static JsonObject handleCleanupWave3Entities(JsonObject args) {
+		WorldServer world = requireWorld(args);
+		int removed = 0;
+		List<Entity> loaded = new ArrayList<Entity>((List<Entity>) world.loadedEntityList);
+		for (Entity e : loaded) {
+			if (e instanceof ElevatorEntity || e instanceof EvWeightEntity) {
 				e.setDead();
 				removed++;
 			}

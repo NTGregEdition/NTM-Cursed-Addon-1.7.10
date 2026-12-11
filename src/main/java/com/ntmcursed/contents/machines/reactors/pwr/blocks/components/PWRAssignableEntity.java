@@ -163,7 +163,11 @@ public abstract class PWRAssignableEntity extends TileEntityLoadedBase implement
 	@Override
 	public void onReceivePacketLocal(byte key, Object value) {
 		if (key == 31) {
-			data = PWRData.tryLoadFromPacket(this, value);
+			if (data != null && value instanceof NBTTagCompound) {
+				data.readFromNBT((NBTTagCompound) value);
+			} else {
+				data = PWRData.tryLoadFromPacket(this, value);
+			}
 		}
 		if (this.data != null) {
 			this.data.onReceivePacketLocal(key, value);

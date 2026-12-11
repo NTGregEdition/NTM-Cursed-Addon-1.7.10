@@ -834,6 +834,98 @@ public class CursedIntegrationTestSuite {
 		assertZeroClientErrors(BOT1);
 	}
 
+	private static JsonObject wave3ShowcaseCoords;
+
+	@Test
+	public void test13_Wave3MixingVatHeatexApr() {
+		JsonObject wave3Reg = cmd("server", "verifyWave3Registries");
+		assertTrue("Expected >= 63 registered Wave3 blocks, got " + wave3Reg,
+				TestIpcProtocol.getInt(wave3Reg, "blockCount", 0) >= 63);
+		assertEquals("Expected 11 Wave3 elevator items", 11, TestIpcProtocol.getInt(wave3Reg, "itemCount", 0));
+		assertEquals("Expected 2 Wave3 elevator entities", 2, TestIpcProtocol.getInt(wave3Reg, "entityCount", 0));
+		assertTrue("Expected >= 6 MTCoreTE steam types, got " + wave3Reg,
+				TestIpcProtocol.getInt(wave3Reg, "steamTypeCount", 0) >= 6);
+
+		JsonObject c1Assets = cmd(BOT1, "checkClientAssets");
+		assertEquals("checkClientAssets reported GL error after Wave3", 0, TestIpcProtocol.getInt(c1Assets, "glError", -1));
+
+		JsonObject showcase = cmd("server", "placeWave3Showcase");
+		assertTrue("Expected >= 19 verified Wave3 TEs, got " + showcase,
+				TestIpcProtocol.getInt(showcase, "verifiedTeCount", 0) >= 19);
+		wave3ShowcaseCoords = showcase.getAsJsonObject("coords");
+
+		waitServerTicks(8);
+		waitClientTicks(BOT1, 8);
+
+		teleportPlayer(BOT1_USER, 0.0, 8.0, -5.0, 180.0, 15.0);
+		setBotCamera(BOT1, BOT1_USER, 0.0, 9.0, -5.0, 0.0, 5.0, -15.0);
+		waitClientFrames(BOT1, 10);
+		captureScreenshot(BOT1, "test13_wave3_machines_apr");
+
+		// Open & close MixingVat, CoolantHeatex, APR MB Builder GUIs with empty hand (slot 2)
+		selectHotbarSlot(BOT1, 2);
+		waitClientTicks(BOT1, 2);
+
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, wave3ShowcaseCoords, "mixingvat",
+				"com.ntmcursed.contents.machines.processing.mixingvat.container.MixingVatNclrGUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, wave3ShowcaseCoords, "coolant_heatex",
+				"com.ntmcursed.contents.machines.misc.heatex.container.CoolantHeatexGUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, wave3ShowcaseCoords, "apr_core",
+				"com.ntmcursed.contents.machines.reactors.apr.blocks.core.container.APRMBUI");
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test14_Wave3AmsTurbinesAndElevators() {
+		assertNotNull("Expected Wave3 showcase coords from test13", wave3ShowcaseCoords);
+
+		waitServerTicks(4);
+		waitClientTicks(BOT1, 4);
+
+		teleportPlayer(BOT1_USER, 0.0, 8.0, 10.0, 180.0, 14.0);
+		setBotCamera(BOT1, BOT1_USER, 0.0, 9.5, 10.5, 0.0, 6.0, -2.0);
+		waitClientFrames(BOT1, 10);
+		captureScreenshot(BOT1, "test14_wave3_ams_turbines_elevators");
+
+		// Empty-hand GUIs for AMS Base, Emitter, Stabilizer
+		selectHotbarSlot(BOT1, 2);
+		waitClientTicks(BOT1, 2);
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, wave3ShowcaseCoords, "ams_base",
+				"com.ntmcursed.contents.machines.powercores.ams.base.container.AMSBaseUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, wave3ShowcaseCoords, "ams_emitter",
+				"com.ntmcursed.contents.machines.powercores.ams.emitter.container.AMSEmitterUI");
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, wave3ShowcaseCoords, "ams_limiter",
+				"com.ntmcursed.contents.machines.powercores.ams.stabilizer.container.AMSStabilizerUI");
+
+		// Screwdriver GUI for EvFloor
+		giveItem(BOT1_USER, "hbm:item.screwdriver", 1, 0, 3);
+		selectHotbarSlot(BOT1, 3);
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+		verifyOpenAndCloseGui(BOT1, BOT1_USER, wave3ShowcaseCoords, "elevator_s6floor",
+				"com.ntmcursed.contents.machines.elevators.floors.EvFloorGUI");
+		selectHotbarSlot(BOT1, 2);
+
+		// Verify Soldering NEI recipes render without GL error
+		JsonObject neiArgs = new JsonObject();
+		neiArgs.addProperty("handler", "soldering");
+		JsonObject neiRes = cmd(BOT1, "checkNeiRecipeHandler", neiArgs);
+		assertTrue("Soldering NEI handler returned too few recipes: " + neiRes,
+				TestIpcProtocol.getInt(neiRes, "numRecipes", 0) >= 2);
+		assertEquals("GL error in Soldering NEI handler", 0, TestIpcProtocol.getInt(neiRes, "glError", -1));
+
+		cmd("server", "cleanupWave3Entities");
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
 	private static void verifyOpenAndCloseGui(String bot, String username, JsonObject coords, String key, String expectedGuiClass) {
 		JsonObject c = coords.getAsJsonObject(key);
 		int x = c.get("x").getAsInt();

@@ -60,6 +60,12 @@ public class CursedAddon {
 		com.ntmcursed.init.Wave2PwrUiRegistrar.preInit();
 		com.ntmcursed.init.Wave3LftrRegistrar.preInit();
 		com.ntmcursed.init.Wave2BombsRegistrar.preInit();
+		com.ntmcursed.init.Wave3MixingVatRegistrar.preInit();
+		com.ntmcursed.init.Wave3HeatexRegistrar.preInit();
+		com.ntmcursed.init.Wave3AprRegistrar.preInit();
+		com.ntmcursed.init.Wave3AmsRegistrar.preInit();
+		com.ntmcursed.init.Wave3ModularTurbineRegistrar.preInit();
+		com.ntmcursed.init.Wave3ElevatorRegistrar.preInit();
 		proxy.preInit(event);
 	}
 
@@ -79,6 +85,12 @@ public class CursedAddon {
 		com.ntmcursed.init.Wave2PwrUiRegistrar.init();
 		com.ntmcursed.init.Wave3LftrRegistrar.init();
 		com.ntmcursed.init.Wave2BombsRegistrar.init();
+		com.ntmcursed.init.Wave3MixingVatRegistrar.init();
+		com.ntmcursed.init.Wave3HeatexRegistrar.init();
+		com.ntmcursed.init.Wave3AprRegistrar.init();
+		com.ntmcursed.init.Wave3AmsRegistrar.init();
+		com.ntmcursed.init.Wave3ModularTurbineRegistrar.init();
+		com.ntmcursed.init.Wave3ElevatorRegistrar.init();
 		com.ntmcursed.init.Wave2RecipesRegistrar.registerRecipes();
 		ControlEvent.init();
 		com.ntmcursed.controlpanel.instruments.AddonControlType.init();
@@ -117,6 +129,12 @@ public class CursedAddon {
 		com.ntmcursed.init.Wave2PwrUiRegistrar.postInit();
 		com.ntmcursed.init.Wave3LftrRegistrar.postInit();
 		com.ntmcursed.init.Wave2BombsRegistrar.postInit();
+		com.ntmcursed.init.Wave3MixingVatRegistrar.postInit();
+		com.ntmcursed.init.Wave3HeatexRegistrar.postInit();
+		com.ntmcursed.init.Wave3AprRegistrar.postInit();
+		com.ntmcursed.init.Wave3AmsRegistrar.postInit();
+		com.ntmcursed.init.Wave3ModularTurbineRegistrar.postInit();
+		com.ntmcursed.init.Wave3ElevatorRegistrar.postInit();
 		com.ntmcursed.init.Wave2RecipesRegistrar.registerRecipes();
 		proxy.postInit(event);
 	}

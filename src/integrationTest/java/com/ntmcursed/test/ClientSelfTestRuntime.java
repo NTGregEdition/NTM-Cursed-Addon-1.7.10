@@ -1118,6 +1118,10 @@ public final class ClientSelfTestRuntime {
 			handler = new SaltSeparatorNEIHandler();
 			key = SaltSeparatorNEIHandler.KEY;
 			minRecipes = 1;
+		} else if ("soldering".equals(kind)) {
+			handler = new com.hbm.handler.nei.SolderingStationHandler();
+			key = "ntmSoldering";
+			minRecipes = 2;
 		} else {
 			throw new IllegalArgumentException("Unknown NEI handler kind: " + kind);
 		}

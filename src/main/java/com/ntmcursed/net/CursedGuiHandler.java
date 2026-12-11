@@ -18,6 +18,10 @@ public class CursedGuiHandler implements IGuiHandler {
 		if (block instanceof IGUIProvider)
 			return ((IGUIProvider) block).provideContainer(ID, player, world, x, y, z);
 
+		Object evServerGui = com.ntmcursed.init.Wave3ElevatorRegistrar.provideServerGui(ID, player, world, x, y, z);
+		if (evServerGui != null)
+			return evServerGui;
+
 		return null;
 	}
 
@@ -30,6 +34,10 @@ public class CursedGuiHandler implements IGuiHandler {
 		Block block = world.getBlock(x, y, z);
 		if (block instanceof IGUIProvider)
 			return ((IGUIProvider) block).provideGUI(ID, player, world, x, y, z);
+
+		Object evClientGui = com.ntmcursed.init.Wave3ElevatorRegistrar.provideClientGui(ID, player, world, x, y, z);
+		if (evClientGui != null)
+			return evClientGui;
 
 		return null;
 	}

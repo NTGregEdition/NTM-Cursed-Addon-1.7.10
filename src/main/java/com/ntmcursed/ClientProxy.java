@@ -86,6 +86,12 @@ public class ClientProxy extends CommonProxy {
 		com.ntmcursed.init.Wave2PwrUiRegistrar.initClient();
 		com.ntmcursed.init.Wave3LftrRegistrar.initClient();
 		com.ntmcursed.init.Wave2BombsRegistrar.initClient();
+		com.ntmcursed.init.Wave3MixingVatRegistrar.initClient();
+		com.ntmcursed.init.Wave3HeatexRegistrar.initClient();
+		com.ntmcursed.init.Wave3AprRegistrar.initClient();
+		com.ntmcursed.init.Wave3AmsRegistrar.initClient();
+		com.ntmcursed.init.Wave3ModularTurbineRegistrar.initClient();
+		com.ntmcursed.init.Wave3ElevatorRegistrar.initClient();
 		CursedFxClient.register();
 		LeafiaKeybinds.register();
 		LeafiaClientListener.register();

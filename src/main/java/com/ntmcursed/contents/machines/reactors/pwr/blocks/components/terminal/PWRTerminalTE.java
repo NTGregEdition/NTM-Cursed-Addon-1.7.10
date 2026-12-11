@@ -81,6 +81,7 @@ public class PWRTerminalTE extends PWRAssignableEntity implements LeafiaPacketRe
 	@Override
 	@SideOnly(Side.CLIENT)
 	public Object provideGUI(int i, EntityPlayer entityPlayer, World world, int x, int y, int z) {
+		com.ntmcursed.passive.LeafiaPassiveLocal.onTick(world);
 		PWRData core = getLinkedCoreDiagnosis();
 		if (core != null && Wave2PwrCoreRegistrar.uiBridge != null) {
 			return Wave2PwrCoreRegistrar.uiBridge.provideTerminalGui(entityPlayer.inventory, this, core);

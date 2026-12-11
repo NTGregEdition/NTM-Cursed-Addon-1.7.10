@@ -1,0 +1,15 @@
+{
+    "ctm":{
+        "ctm_version": 1,
+        "type":"CTM",
+        "textures":[
+            "ntmcursed:blocks/apr/apr_empty_ctm"
+        ],
+        "extra": {
+            "connect_to": [
+                { "block": "ntmcursed:apr_component", "predicate": { "variant": "hull" } },
+                { "block": "ntmcursed:apr_component", "predicate": { "variant": "hull_assembled" } }
+            ]
+        }
+    }
+}

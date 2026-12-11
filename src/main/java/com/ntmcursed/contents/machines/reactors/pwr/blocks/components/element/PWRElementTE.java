@@ -1033,7 +1033,11 @@ public class PWRElementTE extends TileEntityInventoryBase implements PWRComponen
 				break;
 			}
 			case 31:
-				data = PWRData.tryLoadFromPacket(this, value);
+				if (data != null && value instanceof NBTTagCompound) {
+					data.readFromNBT((NBTTagCompound) value);
+				} else {
+					data = PWRData.tryLoadFromPacket(this, value);
+				}
 				break;
 		}
 		if (this.data != null) {
