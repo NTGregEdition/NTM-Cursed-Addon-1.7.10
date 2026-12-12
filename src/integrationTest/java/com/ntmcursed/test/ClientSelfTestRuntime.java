@@ -144,7 +144,9 @@ public final class ClientSelfTestRuntime {
 				|| "captureScreenshot".equals(command)
 				|| "checkClientAssets".equals(command)
 				|| "inspectPostFxAndShaders".equals(command)
-				|| "checkNeiRecipeHandler".equals(command);
+				|| "checkNeiRecipeHandler".equals(command)
+				|| "verifyMachineGuiScreen".equals(command)
+				|| "verifyPostFxShaders".equals(command);
 	}
 
 	private void registerHandlers() {
@@ -361,6 +363,27 @@ public final class ClientSelfTestRuntime {
 				out.addProperty("laserAds", laserAds);
 				out.addProperty("glError", glErr);
 				return out;
+			}
+		});
+
+		CursedSelfTestMod.registerClientHandler("auditWave5LangSoundsTooltips", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) throws Exception {
+				return Wave5ClientChecks.auditWave5LangSoundsTooltips();
+			}
+		});
+
+		CursedSelfTestMod.registerClientHandler("verifyMachineGuiScreen", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return Wave5ClientChecks.verifyMachineGuiScreen(Minecraft.getMinecraft(), screenshotBaseDir, args);
+			}
+		});
+
+		CursedSelfTestMod.registerClientHandler("verifyPostFxShaders", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) throws Exception {
+				return Wave5ClientChecks.verifyPostFxShaders(Minecraft.getMinecraft(), screenshotBaseDir, args);
 			}
 		});
 

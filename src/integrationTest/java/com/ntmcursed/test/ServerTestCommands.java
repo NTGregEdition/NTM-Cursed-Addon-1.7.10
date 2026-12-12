@@ -402,6 +402,45 @@ public final class ServerTestCommands {
 			}
 		});
 
+		CursedSelfTestMod.registerServerHandler("verifyWave5MixinsAndRecipes", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				String playerName = TestIpcProtocol.getString(args, "username", "");
+				String[] cmdArgs = playerName.isEmpty() ? new String[0] : new String[] { playerName };
+				return Wave5ServerTests.verifyWave5MixinsAndRecipes(MinecraftServer.getServer(), MinecraftServer.getServer(), cmdArgs);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("setupLivePwrAndMachines", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				String playerName = TestIpcProtocol.getString(args, "username", "");
+				String[] cmdArgs = playerName.isEmpty() ? new String[0] : new String[] { playerName };
+				return Wave5ServerTests.setupLivePwrAndMachines(MinecraftServer.getServer(), MinecraftServer.getServer(), cmdArgs);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("openMachineGuiForPlayer", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return Wave5ServerTests.openMachineGuiForPlayerJson(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("triggerWave5ZoneAction", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return Wave5ServerTests.triggerWave5ZoneAction(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("inspectLiveWave5State", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return Wave5ServerTests.inspectLiveWave5State(args);
+			}
+		});
+
 		CursedSelfTestMod.registerServerHandler("shutdown", new TestCommandHandler() {
 			@Override
 			public JsonObject handle(JsonObject args) {

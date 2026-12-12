@@ -100,6 +100,7 @@ public class CursedAddon {
 		com.ntmcursed.init.Wave4WorldRegistrar.init();
 		com.ntmcursed.init.Wave4CanneryMiscRegistrar.init();
 		com.ntmcursed.init.recipes.Wave4RecipesRegistrar.init();
+		com.ntmcursed.init.recipes.Wave5RecipesRegistrar.init();
 		com.ntmcursed.init.Wave2RecipesRegistrar.registerRecipes();
 		ControlEvent.init();
 		com.ntmcursed.controlpanel.instruments.AddonControlType.init();
@@ -149,6 +150,7 @@ public class CursedAddon {
 		com.ntmcursed.init.Wave4WorldRegistrar.postInit();
 		com.ntmcursed.init.Wave4CanneryMiscRegistrar.postInit();
 		com.ntmcursed.init.recipes.Wave4RecipesRegistrar.postInit();
+		com.ntmcursed.init.recipes.Wave5RecipesRegistrar.postInit();
 		com.ntmcursed.init.Wave2RecipesRegistrar.registerRecipes();
 		proxy.postInit(event);
 	}

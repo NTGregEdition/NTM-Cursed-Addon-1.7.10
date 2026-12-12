@@ -1026,6 +1026,159 @@ public class CursedIntegrationTestSuite {
 		assertZeroClientErrors(BOT1);
 	}
 
+	@Test
+	public void test17_Wave5MixinsRecipesAndLocalizationAudit() {
+		JsonObject srvArgs = new JsonObject();
+		srvArgs.addProperty("username", BOT1_USER);
+		JsonObject srvAudit = cmd("server", "verifyWave5MixinsAndRecipes", srvArgs);
+		assertTrue("Wave 5 server audit failed", TestIpcProtocol.getBoolean(srvAudit, "verified", false));
+		assertTrue("Expected >= 28 verified machine recipes",
+				TestIpcProtocol.getInt(srvAudit, "verifiedAssemblerCount", 0) >= 28);
+		assertTrue("Expected >= 11 special crafting checks",
+				TestIpcProtocol.getInt(srvAudit, "verifiedCraftingCount", 0) >= 11);
+		assertTrue("DiFurnaceRTG mixin check failed", TestIpcProtocol.getBoolean(srvAudit, "diFurnaceOk", false));
+		assertTrue("CrateLabel mixin check failed", TestIpcProtocol.getBoolean(srvAudit, "crateOk", false));
+		assertTrue("IControllable mixin check failed", TestIpcProtocol.getBoolean(srvAudit, "controllablesOk", false));
+		assertTrue("ItemDesingator mixin check failed", TestIpcProtocol.getBoolean(srvAudit, "designatorOk", false));
+		assertTrue("ChunkRadiation / RadGlasses check failed", TestIpcProtocol.getBoolean(srvAudit, "radGlassesOk", false));
+
+		JsonObject clientAudit = cmd(BOT1, "auditWave5LangSoundsTooltips");
+		assertTrue("Expected >= 900 en_US.lang entries", TestIpcProtocol.getInt(clientAudit, "enUsEntries", 0) >= 900);
+		assertEquals(5, clientAudit.getAsJsonObject("extraLangEntries").entrySet().size());
+		assertTrue("Expected >= 120 sound events", TestIpcProtocol.getInt(clientAudit, "soundEvents", 0) >= 120);
+		assertTrue("Expected >= 150 sound files", TestIpcProtocol.getInt(clientAudit, "soundFiles", 0) >= 150);
+		assertEquals(14, TestIpcProtocol.getInt(clientAudit, "auditedTooltips", 0));
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test18_DeepFunctionalReactorsMachinesAndGuis() throws Exception {
+		JsonObject setupArgs = new JsonObject();
+		setupArgs.addProperty("username", BOT1_USER);
+		JsonObject setup = cmd("server", "setupLivePwrAndMachines", setupArgs);
+		JsonObject pwr = setup.getAsJsonObject("pwr");
+		assertTrue("Live PWR missing", TestIpcProtocol.getBoolean(pwr, "present", false));
+		assertEquals(2, TestIpcProtocol.getInt(pwr, "fuelCount", 0));
+		assertEquals(1, TestIpcProtocol.getInt(pwr, "controlCount", 0));
+		assertTrue("Live PWR fuelAHeat <= 400C", TestIpcProtocol.getDouble(pwr, "fuelAHeat", 0.0) > 400.0);
+		assertTrue("Live PWR hotCoolantFill <= 0", TestIpcProtocol.getInt(pwr, "hotCoolantFill", 0) > 0);
+		assertTrue("Live PWR steamFill <= 0", TestIpcProtocol.getInt(pwr, "steamFill", 0) > 0);
+
+		// Open & verify all 11 real server+client GUIs across subsystems
+		String[][] guis = new String[][] {
+				{"pwr", "PWRTerminalUI"},
+				{"zirnox", "ZirnoxGUI"},
+				{"salt_separator", "SaltSeparatorGUI"},
+				{"mixing_vat", "MixingVatNclrGUI"},
+				{"coolant_heatex", "CoolantHeatexGUI"},
+				{"apr", "APRMainUI"},
+				{"ams", "AMSBaseUI"},
+				{"advisor", "AdvisorUI"},
+				{"missile", "CustomNukeMissileUI"},
+				{"crate_label", "CrateLabelGUI"},
+				{"difurnace_rtg", "GUIMachineDiFurnaceRTG"}
+		};
+		for (String[] g : guis) {
+			JsonObject openArgs = new JsonObject();
+			openArgs.addProperty("key", g[0]);
+			openArgs.addProperty("username", BOT1_USER);
+			JsonObject opened = cmd("server", "openMachineGuiForPlayer", openArgs);
+			assertTrue("Failed to open GUI for " + g[0], TestIpcProtocol.getBoolean(opened, "opened", false));
+			waitServerTicks(3);
+			waitClientTicks(BOT1, 4);
+			waitClientFrames(BOT1, 2);
+
+			JsonObject checkArgs = new JsonObject();
+			checkArgs.addProperty("expectedClass", g[1]);
+			checkArgs.addProperty("drawFrame", true);
+			checkArgs.addProperty("close", true);
+			JsonObject guiRes = cmd(BOT1, "verifyMachineGuiScreen", checkArgs);
+			assertTrue("GUI did not close cleanly: " + g[0], TestIpcProtocol.getBoolean(guiRes, "closed", false));
+			assertEquals(0, TestIpcProtocol.getInt(guiRes, "glError", -1));
+			waitServerTicks(2);
+			waitClientTicks(BOT1, 2);
+		}
+
+		// Position Bot1 overlooking daytime zone + sky and verify Nuclear, Digamma, and Tom PostFx pipelines
+		cmd("server", "executeCommand", cmdArg("command", "/time set 6000"));
+		setBotCamera(BOT1, BOT1_USER, 646.0D, 8.5D, 114.0D, 656.0D, 6.5D, 104.0D);
+		waitClientFrames(BOT1, 4);
+		JsonObject postFxRes = cmd(BOT1, "verifyPostFxShaders", cmdArg("mode", "all"));
+		assertTrue("PostFx digamma did not modify pixels", TestIpcProtocol.getInt(postFxRes, "digammaChangedPixels", 0) > 0);
+		assertTrue("PostFx desat did not modify pixels", TestIpcProtocol.getInt(postFxRes, "desatChangedPixels", 0) > 0);
+		assertEquals(0, TestIpcProtocol.getInt(postFxRes, "glError", -1));
+
+		// Exercise 2-floor Elevator call & movement
+		JsonObject elevBefore = setup.getAsJsonObject("elevator");
+		double startY = TestIpcProtocol.getDouble(elevBefore, "posY", 0.0);
+		JsonObject callArgs = new JsonObject();
+		callArgs.addProperty("action", "callElevator");
+		callArgs.addProperty("floor", 2);
+		callArgs.addProperty("username", BOT1_USER);
+		cmd("server", "triggerWave5ZoneAction", callArgs);
+		waitServerTicks(40);
+		JsonObject stateAfterElev = cmd("server", "inspectLiveWave5State");
+		assertTrue("Elevator did not ascend toward floor 2",
+				TestIpcProtocol.getDouble(stateAfterElev.getAsJsonObject("elevator"), "posY", 0.0) > startY + 0.5);
+
+		// Two-client replication across live PWR control panel + torch + showcase
+		JsonObject coords = setup.getAsJsonObject("coords");
+		JsonObject panelCoord = coords.getAsJsonObject("pwr_panel");
+		JsonObject torchCoord = coords.getAsJsonObject("pwr_torch");
+		int px = panelCoord.get("x").getAsInt();
+		int py = panelCoord.get("y").getAsInt();
+		int pz = panelCoord.get("z").getAsInt();
+		int tx = torchCoord.get("x").getAsInt();
+		int ty = torchCoord.get("y").getAsInt();
+		int tz = torchCoord.get("z").getAsInt();
+
+		runner.startDedicatedClient(2, BOT2_USER);
+		try {
+			waitClientTicks(BOT2, 10);
+			waitClientFrames(BOT2, 5);
+			setBotCamera(BOT2, BOT2_USER, px + 2.5D, py + 2.1D, pz + 4.5D, px, py + 0.2D, pz - 2.0D);
+			waitClientFrames(BOT2, 6);
+
+			selectHotbarSlot(BOT1, 1);
+			teleportPlayer(BOT1_USER, px + 0.25D, py + 1.0D, pz + 1.4D, 180.0D, 45.0D);
+			JsonObject aim = aimAtControl(BOT1, px, py, pz, 0, px + 0.25D, py + 1.8D, pz + 1.4D);
+			assertEquals(0, TestIpcProtocol.getInt(aim, "selectedControlIndex", -1));
+			cmd(BOT1, "rightClickTarget", coordsObj(px, py, pz));
+
+			waitServerTicks(10);
+			waitClientTicks(BOT1, 8);
+			waitClientTicks(BOT2, 8);
+			waitClientFrames(BOT2, 6);
+
+			assertTrue("Wave 5 ControlTorch did not light on server",
+					TestIpcProtocol.getBoolean(inspectTile(tx, ty, tz), "torchOn", false));
+			JsonObject bot2Panel = cmd(BOT2, "inspectClientControlPanel", coordsObj(px, py, pz));
+			double bot2Pos = bot2Panel.getAsJsonArray("controls").get(0).getAsJsonObject()
+					.getAsJsonObject("vars").get("position").getAsDouble();
+			assertEquals("Bot2 must observe replicated Wave5 switch position=100", 100.0, bot2Pos, 0.01);
+
+			assertZeroClientErrors(BOT1);
+			assertZeroClientErrors(BOT2);
+			assertEquals(0, runner.stopParticipantGracefully(BOT2, HeadlessProcessRunner.SHUTDOWN_TIMEOUT_MS));
+		} finally {
+			try {
+				runner.stopParticipantGracefully(BOT2, HeadlessProcessRunner.SHUTDOWN_TIMEOUT_MS);
+			} catch (Throwable ignored) {
+			}
+		}
+
+		cmd("server", "triggerWave5ZoneAction", cmdArg("action", "cleanup"));
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
 	private static void verifyOpenAndCloseGui(String bot, String username, JsonObject coords, String key, String expectedGuiClass) {
 		JsonObject c = coords.getAsJsonObject(key);
 		int x = c.get("x").getAsInt();

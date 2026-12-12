@@ -149,7 +149,13 @@ public class CursedLateMixins implements ILateMixinLoader {
 				"wave4.MixinWeaponModLasShotgun",
 				"wave4.MixinWeaponModScope",
 				"wave4.MixinWeaponSpecial",
-				"wave4.MixinWeaponizedCell"
+				"wave4.MixinWeaponizedCell",
+				// Wave 5
+				"wave5.MixinTileEntityVolcanoCore",
+				"wave5.MixinItemDesignatorRangeCoords",
+				"wave5.MixinItemDrop",
+				"wave5.MixinChunkRadiationRadGlasses",
+				"wave5.MixinModBlocks"
 		));
 		if (loadedMods.contains("OpenComputers")) {
 			list.add("zirnox.MixinTileEntityReactorZirnoxOC");
@@ -179,6 +185,8 @@ public class CursedLateMixins implements ILateMixinLoader {
 			list.add("wave4.client.MixinParticleGasFlame");
 			list.add("wave4.client.MixinRenderInfoSystem");
 			list.add("wave4.client.MixinWasteEarthClient");
+			list.add("wave5.client.MixinBullshitGuiInfoContainer");
+			list.add("wave5.client.MixinBullshitFluidTank");
 		}
 		return list;
 	}

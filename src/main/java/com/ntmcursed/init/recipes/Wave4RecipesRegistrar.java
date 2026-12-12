@@ -10,13 +10,13 @@ import com.hbm.inventory.recipes.AssemblyMachineRecipes;
 import com.hbm.inventory.recipes.ChemicalPlantRecipes;
 import com.hbm.inventory.recipes.loader.GenericRecipe;
 import com.hbm.items.ModItems;
-import com.hbm.items.machine.ItemBatteryPack.EnumBatteryPack;
 import com.hbm.items.machine.ItemCircuit.EnumCircuitType;
 import com.hbm.items.weapon.grenade.ItemGrenadeFilling.EnumGrenadeFilling;
 import com.hbm.main.CraftingManager;
 import com.hbm.main.MainRegistry;
 import com.hbm.util.CompatExternal;
 import com.ntmcursed.CursedAddon;
+import com.ntmcursed.contents.control.battery.AddonEnumBatteryPack;
 import com.ntmcursed.contents.machines.processing.solblaster.recipes.SolBlasterRecipes;
 import com.ntmcursed.dfc.item.CursedItems;
 import com.ntmcursed.init.CursedOreDict;
@@ -138,10 +138,10 @@ public final class Wave4RecipesRegistrar {
 			return;
 		}
 
-		EnumBatteryPack electroPack;
-		try {
-			electroPack = EnumBatteryPack.valueOf("BATTERY_ELECTRO");
-		} catch (IllegalArgumentException e) {
+		if (AddonEnumBatteryPack.BATTERY_ELECTRO == null) {
+			AddonEnumBatteryPack.init();
+		}
+		if (AddonEnumBatteryPack.BATTERY_ELECTRO == null) {
 			MainRegistry.logger.warn("[ntmcursed] Skipping chem.leafia.battery_electro (BATTERY_ELECTRO enum entry missing)");
 			return;
 		}
@@ -161,7 +161,7 @@ public final class Wave4RecipesRegistrar {
 						u238m2Input
 				)
 				.inputFluids(new FluidStack(Fluids.PERFLUOROMETHYL_COLD, 16_000))
-				.outputItems(new ItemStack(ModItems.battery_pack, 1, electroPack.ordinal()))
+				.outputItems(new ItemStack(ModItems.battery_pack, 1, AddonEnumBatteryPack.BATTERY_ELECTRO.ordinal()))
 				.outputFluids(new FluidStack(Fluids.PERFLUOROMETHYL_HOT, 16_000)));
 	}
 
