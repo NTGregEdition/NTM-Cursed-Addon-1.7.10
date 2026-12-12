@@ -62,6 +62,32 @@ dependencies {
     compileOnly("com.github.MightyPirates:OpenComputers:1.7.10-forge~1.8.9:api") { transitive = false }
 
     compile("com.github.LegacyModdingMC.UniMixins:unimixins-all-1.7.10:$unimixinsVersion:dev")
+    testCompile 'junit:junit:4.13.2'
+}
+
+sourceSets {
+    headlessLwjgl {
+        java {
+            srcDir 'src/headlessLwjgl/java'
+        }
+        compileClasspath = configurations.runtimeClasspath
+    }
+
+    integrationTest {
+        java {
+            srcDir 'src/integrationTest/java'
+        }
+        resources {
+            srcDir 'src/integrationTest/resources'
+        }
+        compileClasspath += sourceSets.headlessLwjgl.output + sourceSets.main.output + configurations.compileClasspath + configurations.testCompile
+        runtimeClasspath += output + compileClasspath + configurations.runtimeClasspath + configurations.testRuntime
+    }
+}
+
+compileIntegrationTestJava {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-proc:none']
 }
 
 processResources {
@@ -89,10 +115,12 @@ configurations.compile.dependencies.each {
 
 runClient {
     args("--tweakClass", "org.spongepowered.asm.launch.MixinTweaker")
+    jvmArgs("-Dfml.coreMods.load=com.ntmcursed.CursedEarlyMixins")
 }
 
 runServer {
     args("--tweakClass", "org.spongepowered.asm.launch.MixinTweaker")
+    jvmArgs("-Dfml.coreMods.load=com.ntmcursed.CursedEarlyMixins")
 }
 
 def outSrgFile = "${tasks.compileJava.temporaryDir}/outSrg.srg"
@@ -100,10 +128,91 @@ def outRefMapFile = "${tasks.compileJava.temporaryDir}/mixins.${modid}.refmap.js
 
 jar {
     from outRefMapFile
+    manifest {
+        attributes(
+            'FMLCorePlugin': 'com.ntmcursed.CursedEarlyMixins',
+            'FMLCorePluginContainsFMLMod': 'true'
+        )
+    }
 }
 
 tasks.compileJava.options.compilerArgs += ["-AreobfSrgFile=${tasks.reobf.srg}", "-AoutSrgFile=${outSrgFile}", "-AoutRefMapFile=${outRefMapFile}"]
 
 reobf {
     addExtraSrgFile outSrgFile
+}
+
+task testDevJar(type: Jar, dependsOn: classes) {
+    destinationDir = file("$buildDir/tmp/test-dev-jar")
+    archiveName = "NTM-Cursed-Addon-dev.jar"
+    from sourceSets.main.output
+    from outRefMapFile
+    manifest {
+        attributes(
+            'FMLCorePlugin': 'com.ntmcursed.CursedEarlyMixins',
+            'FMLCorePluginContainsFMLMod': 'true'
+        )
+    }
+}
+
+task headlessLwjglJar(type: Jar, dependsOn: compileHeadlessLwjglJava) {
+    destinationDir = file("$buildDir/tmp/headless-lwjgl")
+    archiveName = "lwjgl-2.9.1-headless.jar"
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from sourceSets.headlessLwjgl.output
+    from({
+        def lwjglOrig = configurations.runtimeClasspath.files.find { it.name == 'lwjgl-2.9.1.jar' }
+        if (lwjglOrig == null) {
+            throw new GradleException('Could not locate lwjgl-2.9.1.jar in runtimeClasspath')
+        }
+        zipTree(lwjglOrig)
+    }) {
+        exclude 'META-INF/MANIFEST.MF'
+        exclude 'org/lwjgl/opengl/MacOSXDisplay.class'
+        exclude 'org/lwjgl/opengl/MacOSXDisplay$*.class'
+    }
+}
+
+task headlessIntegrationTest(type: Test, dependsOn: [makeStart, testDevJar, headlessLwjglJar, compileIntegrationTestJava, processIntegrationTestResources]) {
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+    include '**/*IntegrationTestSuite.class'
+    testLogging {
+        events 'passed', 'skipped', 'failed', 'standardOut', 'standardError'
+        showStandardStreams = true
+    }
+
+    doFirst {
+        def excludedMain = sourceSets.main.output.files + [tasks.jar.archivePath]
+        def runtimeFiles = configurations.runtimeClasspath.files.findAll { !excludedMain.contains(it) }
+        def junitFiles = configurations.testRuntime.files.findAll { !excludedMain.contains(it) }
+        def startEntries = tasks.runClient.classpath.files.findAll {
+            it.directory && new File(it, 'GradleStart.class').exists()
+        }
+        if (startEntries.isEmpty()) {
+            startEntries = tasks.makeStart.outputs.files.findAll { it.directory }
+        }
+
+        def serverSet = new LinkedHashSet<File>()
+        serverSet.addAll(startEntries)
+        serverSet.add(testDevJar.archivePath)
+        serverSet.addAll(sourceSets.integrationTest.output.files)
+        serverSet.addAll(runtimeFiles)
+        serverSet.addAll(junitFiles)
+
+        def clientSet = new LinkedHashSet<File>()
+        // CRITICAL: unsealed headlessLwjglJar replaces lwjgl-2.9.1.jar everywhere!
+        clientSet.add(headlessLwjglJar.archivePath)
+        clientSet.addAll(startEntries)
+        clientSet.add(testDevJar.archivePath)
+        clientSet.addAll(sourceSets.integrationTest.output.files)
+        clientSet.addAll(runtimeFiles.findAll { it.name != 'lwjgl-2.9.1.jar' })
+        clientSet.addAll(junitFiles.findAll { it.name != 'lwjgl-2.9.1.jar' })
+
+        systemProperty 'ntmcursed.test.javaBin', org.gradle.internal.jvm.Jvm.current().javaExecutable.absolutePath
+        systemProperty 'ntmcursed.test.serverClasspath', serverSet.collect { it.absolutePath }.join(File.pathSeparator)
+        systemProperty 'ntmcursed.test.clientClasspath', clientSet.collect { it.absolutePath }.join(File.pathSeparator)
+        systemProperty 'ntmcursed.test.workDir', file("$buildDir/test-run").absolutePath
+        systemProperty 'ntmcursed.test.reportDir', file("$buildDir/test-results/headlessIntegrationTest").absolutePath
+    }
 }

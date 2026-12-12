@@ -1,0 +1,14 @@
+{
+	"ctm": {
+		"ctm_version": 1,
+		"type": "CTM",
+		"textures": [
+			"ntmcursed:blocks/apr/hadron_coil_gold_ctm"
+		],
+		"extra": {
+			"connect_to": [
+				{ "block": "ntmcursed:apr_component", "predicate": { "variant": "coil" } }
+			]
+		}
+	}
+}

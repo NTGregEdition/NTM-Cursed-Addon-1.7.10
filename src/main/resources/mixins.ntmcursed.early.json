@@ -1,0 +1,10 @@
+{
+    "required": true,
+    "minVersion": "0.7.11",
+    "package": "com.ntmcursed.mixin.early",
+    "refmap": "mixins.ntmcursed.refmap.json",
+    "compatibilityLevel": "JAVA_8",
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

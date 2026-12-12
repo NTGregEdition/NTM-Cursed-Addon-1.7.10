@@ -1,6 +1,7 @@
 package com.ntmcursed.passive;
 
 import com.ntmcursed.controlpanel.nodes.Node;
+import com.ntmcursed.dev.LeafiaDebug;
 import net.minecraft.world.World;
 
 import java.util.HashSet;
@@ -15,6 +16,7 @@ public class LeafiaPassiveServer {
 	}
 
 	public static void onTickWorld(World world) {
+		LeafiaDebug.Tracker.postTick(world);
 	}
 
 	public static void priorTick() {
@@ -28,6 +30,7 @@ public class LeafiaPassiveServer {
 
 	public static void priorTickWorld(World world) {
 		Wind.updateWorld(world);
+		LeafiaDebug.Tracker.preTick(world);
 	}
 
 	public static void queueFunction(Runnable callback) {

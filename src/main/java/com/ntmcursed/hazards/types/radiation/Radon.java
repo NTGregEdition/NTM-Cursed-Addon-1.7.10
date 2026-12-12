@@ -37,7 +37,7 @@ public class Radon extends HazardTypeBase implements LCERad {
 			ContaminationUtil.contaminate(
 				target,
 				ContaminationUtil.HazardType.RADIATION,
-				ContaminationUtil.ContaminationType.CREATIVE,
+				ContaminationUtil.ContaminationType.RAD_BYPASS,
 				(float) adjusted
 			);
 		}

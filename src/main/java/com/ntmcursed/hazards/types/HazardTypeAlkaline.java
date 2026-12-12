@@ -4,6 +4,7 @@ import com.hbm.handler.radiation.ChunkRadiationManager;
 import com.hbm.hazard.modifier.HazardModifier;
 import com.hbm.hazard.type.HazardTypeBase;
 import com.hbm.util.i18n.I18nUtil;
+import com.ntmcursed.dev.optimization.LeafiaParticlePacket;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.EntityLivingBase;
@@ -14,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import java.util.List;
@@ -80,6 +82,11 @@ public class HazardTypeAlkaline extends HazardTypeBase {
 			if (world.isRemote) {
 				world.spawnParticle("flame", x, y + 0.25, z, 0, 0.05, 0);
 			} else {
+				new LeafiaParticlePacket.AlkaliFire(alkaline).emit(
+					Vec3.createVectorHelper(x, y, z),
+					Vec3.createVectorHelper(0.0D, 0.0D, 0.0D),
+					world.provider.dimensionId
+				);
 				Random prand = new Random(Math.floorDiv((int) (x + y * 200 + z * 40000), 100000));
 				int bx0 = MathHelper.floor_double(x);
 				int by0 = MathHelper.floor_double(y);

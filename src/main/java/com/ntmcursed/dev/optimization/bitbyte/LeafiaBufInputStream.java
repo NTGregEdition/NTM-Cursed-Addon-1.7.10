@@ -21,7 +21,7 @@ public class LeafiaBufInputStream extends InputStream implements DataInput {
 	public LeafiaBufInputStream(LeafiaBuf buffer, int length) {
 		this.buffer = buffer;
 		this.startIndex = buffer.readerIndex;
-		this.endIndex = startIndex + length - 1;
+		this.endIndex = startIndex + length * 8 - 1;
 	}
 
 	@Override
@@ -170,6 +170,6 @@ public class LeafiaBufInputStream extends InputStream implements DataInput {
 		if (fieldSize < 0)
 			throw new IndexOutOfBoundsException("fieldSize cannot be a negative number");
 		if (fieldSize * 8 > available())
-			throw new EOFException("fieldSize is too long! Length is " + fieldSize + " (bytes), but maximum is " + available() + " (bytes)");
+			throw new EOFException("fieldSize is too long! Length is " + fieldSize + " (bytes), but maximum is " + (available() >> 3) + " (bytes)");
 	}
 }

@@ -1,0 +1,19 @@
+{
+    "ctm":{
+        "ctm_version": 1,
+        "type":"CTM",
+        "textures":[
+            "ntmcursed:blocks/pwr/pwr_occs_out_ct"
+        ],
+        "extra": {
+            "connect_to": [
+                { "block": "ntmcursed:lwr_terminal" },
+                { "block": "ntmcursed:lwr_port" },
+                { "block": "ntmcursed:lwr_signal" },
+                { "block": "ntmcursed:lwr_casing" },
+                { "block": "ntmcursed:lwr_occs_in" },
+                { "block": "ntmcursed:lwr_occs_out" }
+            ]
+        }
+    }
+}
