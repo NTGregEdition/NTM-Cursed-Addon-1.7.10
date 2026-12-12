@@ -11,6 +11,15 @@ import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodCraftingNEIHandl
 import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodDecayNEIHandler;
 import com.ntmcursed.contents.machines.processing.solblaster.recipes.SolBlasterNEIHandler;
 import com.ntmcursed.contents.machines.reactors.lftr.processing.separator.recipes.SaltSeparatorNEIHandler;
+import com.ntmcursed.eventbuses.LeafiaClientListener;
+import com.ntmcursed.hooks.wave4.Wave4ClientHooks;
+import com.ntmcursed.init.Wave2PwrCoreRegistrar.PWR;
+import com.ntmcursed.init.Wave3LftrRegistrar;
+import com.ntmcursed.init.Wave4GearRegistrar;
+import com.ntmcursed.passive.AddonRainRender;
+import com.ntmcursed.transformer.LeafiaGeneralLocal;
+import com.hbm.inventory.RecipesCommon.ComparableStack;
+import com.hbm.wiaj.cannery.Jars;
 import com.ntmcursed.client.render.DfcModels;
 import com.ntmcursed.controlpanel.ContainerControlEdit;
 import com.ntmcursed.controlpanel.ContainerControlEdit.SlotDisableable;
@@ -305,6 +314,52 @@ public final class ClientSelfTestRuntime {
 				JsonObject out = new JsonObject();
 				out.addProperty("hasHbmLeafClientCommand", ClientCommandHandler.instance.getCommands().containsKey("hbmleaf"));
 				out.addProperty("result", res);
+				return out;
+			}
+		});
+
+		CursedSelfTestMod.registerClientHandler("useHeldItem", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				Minecraft mc = Minecraft.getMinecraft();
+				if (mc.thePlayer == null || mc.theWorld == null) {
+					throw new IllegalStateException("Client player/world not ready");
+				}
+				ItemStack held = mc.thePlayer.getHeldItem();
+				if (held == null || held.getItem() == null) {
+					throw new IllegalStateException("No held item in active hotbar slot " + mc.thePlayer.inventory.currentItem);
+				}
+				mc.playerController.sendUseItem(mc.thePlayer, mc.theWorld, held);
+				JsonObject out = new JsonObject();
+				out.addProperty("used", true);
+				out.addProperty("item", held.getUnlocalizedName());
+				out.addProperty("screen", mc.currentScreen != null ? mc.currentScreen.getClass().getName() : "none");
+				return out;
+			}
+		});
+
+		CursedSelfTestMod.registerClientHandler("checkWave4ClientState", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				boolean hasTestJar = Jars.canneries.containsKey(new ComparableStack(Wave4GearRegistrar.test_ff_source));
+				boolean hasPwrJar = Jars.canneries.containsKey(new ComparableStack(PWR.element));
+				boolean hasLftrJar = Jars.canneries.containsKey(new ComparableStack(Wave3LftrRegistrar.element));
+				boolean hasAcidRainPred = LeafiaGeneralLocal.acidicRainPredicate != null;
+				boolean hasRainDigammaPred = AddonRainRender.digammaBiomePredicate != null;
+				boolean hasDigammaPred = LeafiaClientListener.Digamma.isDigammaBiome != null;
+				float laserAds = Wave4ClientHooks.getLaserDetonatorADS();
+				int glErr = GL11.glGetError();
+
+				JsonObject out = new JsonObject();
+				out.addProperty("canneryCount", Jars.canneries.size());
+				out.addProperty("hasTestJar", hasTestJar);
+				out.addProperty("hasPwrJar", hasPwrJar);
+				out.addProperty("hasLftrJar", hasLftrJar);
+				out.addProperty("hasAcidRainPred", hasAcidRainPred);
+				out.addProperty("hasRainDigammaPred", hasRainDigammaPred);
+				out.addProperty("hasDigammaPred", hasDigammaPred);
+				out.addProperty("laserAds", laserAds);
+				out.addProperty("glError", glErr);
 				return out;
 			}
 		});

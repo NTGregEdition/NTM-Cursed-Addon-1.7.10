@@ -15,12 +15,15 @@ import com.ntmcursed.controlpanel.ControlEvent;
 import com.ntmcursed.controlpanel.ControlEventSystem;
 import com.ntmcursed.controlpanel.IControllable;
 import com.ntmcursed.controlpanel.types.DataValue;
+import com.ntmcursed.hooks.wave4.Wave4Hooks;
+import com.ntmcursed.interfaces.wave4.IMixinTileEntityTurretBaseNT;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 @Mixin(value = TileEntityTurretBaseNT.class, remap = false)
-public abstract class MixinTileEntityTurretBaseNT extends TileEntity implements IControllable {
+public abstract class MixinTileEntityTurretBaseNT extends TileEntity implements IControllable, IMixinTileEntityTurretBaseNT {
 
 	@Shadow public boolean isOn;
 	@Shadow public boolean targetPlayers;
@@ -69,5 +72,10 @@ public abstract class MixinTileEntityTurretBaseNT extends TileEntity implements 
 	@Override
 	public World getControlWorld() {
 		return this.worldObj;
+	}
+
+	@Override
+	public boolean leafia$detectFriendlyFire(Entity e) {
+		return Wave4Hooks.detectTurretFriendlyFire((TileEntityTurretBaseNT) (Object) this, e);
 	}
 }

@@ -56,6 +56,7 @@ public class CursedEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoader {
 			mixins.add("MixinEntityRenderer_AcidRain");
 			mixins.add("MixinMinecraft");
 			mixins.add("MixinRenderGlobal");
+			mixins.add("wave4.MixinMinecraft_DigammaMusic");
 		}
 		return mixins;
 	}

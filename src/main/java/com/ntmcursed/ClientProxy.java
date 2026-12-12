@@ -42,6 +42,7 @@ import com.ntmcursed.transformer.LeafiaGeneralLocal;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -92,6 +93,10 @@ public class ClientProxy extends CommonProxy {
 		com.ntmcursed.init.Wave3AmsRegistrar.initClient();
 		com.ntmcursed.init.Wave3ModularTurbineRegistrar.initClient();
 		com.ntmcursed.init.Wave3ElevatorRegistrar.initClient();
+		com.ntmcursed.init.Wave4CombatRegistrar.initClient();
+		com.ntmcursed.init.Wave4GearRegistrar.initClient();
+		com.ntmcursed.init.Wave4WorldRegistrar.initClient();
+		com.ntmcursed.init.Wave4CanneryMiscClient.init();
 		CursedFxClient.register();
 		LeafiaKeybinds.register();
 		LeafiaClientListener.register();
@@ -135,6 +140,12 @@ public class ClientProxy extends CommonProxy {
 		MinecraftForge.EVENT_BUS.register(new ControlPanelClientEvents());
 		MinecraftForge.EVENT_BUS.register(new DfcTooltips());
 		FMLCommonHandler.instance().bus().register(new ClientTickHandler());
+	}
+
+	@Override
+	public void postInit(FMLPostInitializationEvent event) {
+		super.postInit(event);
+		com.ntmcursed.init.Wave4CanneryMiscClient.postInit();
 	}
 
 	@Override

@@ -1156,5 +1156,23 @@
         "stream": false
       }
     ]
+  },
+  "music.422fgame": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "ntmcursed:music/422fgame",
+        "stream": true
+      }
+    ]
+  },
+  "music.422fmenu": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "ntmcursed:music/422fmenu",
+        "stream": true
+      }
+    ]
   }
 }

@@ -18,6 +18,7 @@ public class NEICursedConfig implements IConfigureNEI {
 		com.ntmcursed.init.Wave1BRegistrar.registerNEI();
 		com.ntmcursed.init.Wave2ARegistrar.registerNEI();
 		com.ntmcursed.init.Wave3LftrRegistrar.registerNEI();
+		com.ntmcursed.client.nei.Wave4NeiRegistrar.registerWave4Nei();
 
 		Block[] toHide = !CursedConfig.disableAddonPWR
 				? new Block[] {

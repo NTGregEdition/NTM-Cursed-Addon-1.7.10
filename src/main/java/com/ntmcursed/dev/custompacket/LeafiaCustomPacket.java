@@ -36,7 +36,8 @@ public class LeafiaCustomPacket extends RecordablePacket {
 		TRACKER(new com.ntmcursed.dev.LeafiaDebug.Tracker.LeafiaTrackerPacket()),
 		VISUALIZER(new com.ntmcursed.dev.LeafiaDebug.Tracker.VisualizerPacket()),
 		ENTITY_SOUND(new com.ntmcursed.passive.EntityAttachedSounds.AttachedSoundPacket()),
-		CONTROL_UPGRADE(new com.ntmcursed.contents.control.upgrades.AddonUpgradeItem.ControlUpgradeFreqPacket());
+		CONTROL_UPGRADE(new com.ntmcursed.contents.control.upgrades.AddonUpgradeItem.ControlUpgradeFreqPacket()),
+		REQUEST_POINT(new com.ntmcursed.interfaces.wave4.IMixinItemLaserDetonator.RequestLaserPointPacket());
 
 		final LeafiaCustomPacketEncoder encoder;
 

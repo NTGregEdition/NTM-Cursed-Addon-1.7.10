@@ -122,10 +122,38 @@ public class CursedLateMixins implements ILateMixinLoader {
 				"bombs.MixinImpactWorldHandler",
 				"bombs.MixinLandmine",
 				"bombs.MixinTileEntityLandmine",
-				"bombs.MixinTomSaveData"
+				"bombs.MixinTomSaveData",
+				"wave4.MixinBlockGasRadonDense",
+				"wave4.MixinBossSpawnHandler",
+				"wave4.MixinChunkRadiationHandler3D",
+				"wave4.MixinChunkRadiationHandlerPRISM",
+				"wave4.MixinChunkRadiationHandlerSimple",
+				"wave4.MixinContaminationUtil",
+				"wave4.MixinDictFrame",
+				"wave4.MixinEntityChemical",
+				"wave4.MixinEntityEffectHandler",
+				"wave4.MixinEntityMissileBaseNT",
+				"wave4.MixinEntityThrowableNT",
+				"wave4.MixinEntityZirnoxDebris",
+				"wave4.MixinEnumGrenadeFilling",
+				"wave4.MixinItemDiscord",
+				"wave4.MixinItemGeigerCounter",
+				"wave4.MixinItemLaserDetonator",
+				"wave4.MixinMachineSiren",
+				"wave4.MixinSpaceship",
+				"wave4.MixinTileEntityCondenser",
+				"wave4.MixinTileEntityLaunchPadBase",
+				"wave4.MixinTileEntityRadiobox",
+				"wave4.MixinTileEntityTurretChekhov",
+				"wave4.MixinTileEntityTurretJeremy",
+				"wave4.MixinWeaponModLasShotgun",
+				"wave4.MixinWeaponModScope",
+				"wave4.MixinWeaponSpecial",
+				"wave4.MixinWeaponizedCell"
 		));
 		if (loadedMods.contains("OpenComputers")) {
 			list.add("zirnox.MixinTileEntityReactorZirnoxOC");
+			list.add("wave4.MixinTileEntityCoreReceiverOC");
 		}
 		if (FMLLaunchHandler.side().isClient()) {
 			list.add("wave1b.MixinRenderChemicalPlantFirestorm");
@@ -142,6 +170,15 @@ public class CursedLateMixins implements ILateMixinLoader {
 			list.add("bombs.MixinCoriumBlockClient");
 			list.add("bombs.MixinCoriumFiniteClient");
 			list.add("bombs.MixinRenderTorexClient");
+			list.add("wave4.client.MixinBlockSellafieldClient");
+			list.add("wave4.client.MixinDiamondPronter");
+			list.add("wave4.client.MixinHazardSystemClient");
+			list.add("wave4.client.MixinItemRenderDetonatorLaser");
+			list.add("wave4.client.MixinModEventHandlerClient");
+			list.add("wave4.client.MixinParticleCoolingTower");
+			list.add("wave4.client.MixinParticleGasFlame");
+			list.add("wave4.client.MixinRenderInfoSystem");
+			list.add("wave4.client.MixinWasteEarthClient");
 		}
 		return list;
 	}

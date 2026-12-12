@@ -22,6 +22,14 @@ public class CursedGuiHandler implements IGuiHandler {
 		if (evServerGui != null)
 			return evServerGui;
 
+		Object w4CombatServerGui = com.ntmcursed.init.Wave4CombatRegistrar.provideServerGui(ID, player, world, x, y, z);
+		if (w4CombatServerGui != null)
+			return w4CombatServerGui;
+
+		Object w4GearServerGui = com.ntmcursed.init.Wave4GearRegistrar.provideServerGui(ID, player, world, x, y, z);
+		if (w4GearServerGui != null)
+			return w4GearServerGui;
+
 		return null;
 	}
 
@@ -38,6 +46,14 @@ public class CursedGuiHandler implements IGuiHandler {
 		Object evClientGui = com.ntmcursed.init.Wave3ElevatorRegistrar.provideClientGui(ID, player, world, x, y, z);
 		if (evClientGui != null)
 			return evClientGui;
+
+		Object w4CombatClientGui = com.ntmcursed.init.Wave4CombatRegistrar.provideClientGui(ID, player, world, x, y, z);
+		if (w4CombatClientGui != null)
+			return w4CombatClientGui;
+
+		Object w4GearClientGui = com.ntmcursed.init.Wave4GearRegistrar.provideClientGui(ID, player, world, x, y, z);
+		if (w4GearClientGui != null)
+			return w4GearClientGui;
 
 		return null;
 	}

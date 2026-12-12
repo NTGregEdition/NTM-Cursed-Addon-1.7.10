@@ -103,6 +103,25 @@ import com.ntmcursed.contents.effects.nuke.NukeLCA;
 import com.ntmcursed.contents.effects.torex.LCETorex;
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity;
 import com.ntmcursed.contents.machines.elevators.weight.EvWeightEntity;
+import com.ntmcursed.CommandLeaf;
+import com.ntmcursed.contents.bomb.missile.customnuke.entity.CustomNukeMissileEntity;
+import com.ntmcursed.contents.gear.combat.guns.GunInit;
+import com.ntmcursed.contents.gear.combat.guns.am_rifle.AMRifleBeam;
+import com.ntmcursed.contents.worldgen.AddonBiomes;
+import com.ntmcursed.contents.worldgen.biomes.effects.HasAcidicRain;
+import com.ntmcursed.contents.worldgen.biomes.artificial.DigammaCrater;
+import com.ntmcursed.contents.worldgen.lib.SellacityRoadChunk;
+import com.ntmcursed.database.AirbustMissiles;
+import com.ntmcursed.hooks.EarlyMixinHooks;
+import com.ntmcursed.init.AddonAdvancements;
+import com.ntmcursed.init.Wave4CanneryMiscRegistrar;
+import com.ntmcursed.init.Wave4CombatRegistrar;
+import com.ntmcursed.init.Wave4GearRegistrar;
+import com.ntmcursed.misc.LeafiaBlockReplacer;
+import com.ntmcursed.misc.StructuralIntegrityHandler;
+import com.hbm.items.machine.ItemBatteryPack.EnumBatteryPack;
+import com.hbm.items.weapon.grenade.ItemGrenadeFilling.EnumGrenadeFilling;
+import java.util.Random;
 import com.ntmcursed.contents.machines.misc.modular_turbine.core.MTCoreTE;
 import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.terminal.PWRTerminalTE;
 import com.ntmcursed.contents.machines.reactors.pwr.debris.PWRDebrisCrafting;
@@ -352,6 +371,34 @@ public final class ServerTestCommands {
 			@Override
 			public JsonObject handle(JsonObject args) {
 				return handleCleanupWave3Entities(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("verifyWave4Registries", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleVerifyWave4Registries();
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("placeWave4Showcase", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handlePlaceWave4Showcase(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("runWave4Commands", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleRunWave4Commands(args);
+			}
+		});
+
+		CursedSelfTestMod.registerServerHandler("cleanupWave4Entities", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return handleCleanupWave4Entities(args);
 			}
 		});
 
@@ -2465,5 +2512,246 @@ public final class ServerTestCommands {
 		c.addProperty("y", pos.getY());
 		c.addProperty("z", pos.getZ());
 		parent.add(key, c);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static boolean hasCraftingOutput(Item item, int meta) {
+		if (item == null) {
+			return false;
+		}
+		List<IRecipe> list = CraftingManager.getInstance().getRecipeList();
+		for (IRecipe recipe : list) {
+			if (recipe != null && recipe.getRecipeOutput() != null) {
+				ItemStack out = recipe.getRecipeOutput();
+				if (out.getItem() == item && (meta < 0 || out.getItemDamage() == meta)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static JsonObject handleVerifyWave4Registries() {
+		Item[] expectedItems = new Item[] {
+				Wave4CombatRegistrar.missile_customnuke,
+				Wave4CombatRegistrar.am_rifle,
+				Wave4CombatRegistrar.steel_shield,
+				Wave4CombatRegistrar.titanium_shield,
+				Wave4CombatRegistrar.elec_shield,
+				Wave4CombatRegistrar.pu238_shield,
+				Wave4CombatRegistrar.fissite_shield,
+				Wave4CombatRegistrar.mysticite_shield,
+				Wave4GearRegistrar.advisor,
+				Wave4GearRegistrar.fuzzy_identifier,
+				Wave4GearRegistrar.radglasses,
+				Wave4GearRegistrar.ntmfbottle,
+				Wave4GearRegistrar.wand_v,
+				Wave4GearRegistrar.wand_leaf,
+				Wave4GearRegistrar.wand_l,
+				Wave4GearRegistrar.record_digamma
+		};
+		for (Item item : expectedItems) {
+			if (item == null || Item.getIdFromItem(item) <= 0) {
+				throw new AssertionError("Missing Wave 4 registered item: " + item);
+			}
+		}
+
+		Block[] expectedBlocks = new Block[] {
+				Wave4GearRegistrar.test_ff_source,
+				Wave4GearRegistrar.test_ff_tank,
+				Wave4GearRegistrar.test_boom,
+				Wave4GearRegistrar.test_rbmk_jet,
+				Wave4GearRegistrar.test_blackhole_render,
+				Wave4GearRegistrar.test_fluid_voider,
+				Wave4GearRegistrar.test_render,
+				Wave4GearRegistrar.test_tom,
+				Wave4GearRegistrar.test_circle,
+				Wave4CanneryMiscRegistrar.meta_air
+		};
+		for (Block block : expectedBlocks) {
+			if (block == null || Block.getIdFromBlock(block) <= 0) {
+				throw new AssertionError("Missing Wave 4 registered block: " + block);
+			}
+		}
+
+		if (AddonBiomes.barrens == null || AddonBiomes.desolation == null
+				|| AddonBiomes.ruins == null || AddonBiomes.digamma == null) {
+			throw new AssertionError("Missing Wave 4 custom biomes in AddonBiomes");
+		}
+		if (!EarlyMixinHooks.isDigammaBiome(AddonBiomes.digamma)) {
+			throw new AssertionError("EarlyMixinHooks.isDigammaBiome failed for AddonBiomes.digamma");
+		}
+		if (!(AddonBiomes.ruins instanceof HasAcidicRain)) {
+			throw new AssertionError("AddonBiomes.ruins does not implement HasAcidicRain");
+		}
+
+		if (AddonAdvancements.page == null || AddonAdvancements.page.getAchievements().size() < 25) {
+			throw new AssertionError("AddonAdvancements not properly registered: "
+					+ (AddonAdvancements.page != null ? AddonAdvancements.page.getAchievements().size() : -1));
+		}
+
+		if (AirbustMissiles.defaultAirDetonationMissiles.size() < 5) {
+			throw new AssertionError("AirbustMissiles too small: " + AirbustMissiles.defaultAirDetonationMissiles.size());
+		}
+
+		if (AssemblyMachineRecipes.INSTANCE == null
+				|| !AssemblyMachineRecipes.INSTANCE.recipeNameMap.containsKey("ass.leafia.advisor")
+				|| !AssemblyMachineRecipes.INSTANCE.recipeNameMap.containsKey("ass.leafia.customnukemissile")) {
+			throw new AssertionError("Missing Wave 4 AssemblyMachineRecipes entries (advisor / customnukemissile)");
+		}
+
+		boolean hasBatteryElectroEnum = false;
+		try {
+			EnumBatteryPack.valueOf("BATTERY_ELECTRO");
+			hasBatteryElectroEnum = true;
+		} catch (IllegalArgumentException ignored) {
+		}
+		if (hasBatteryElectroEnum && (ChemicalPlantRecipes.INSTANCE == null
+				|| !ChemicalPlantRecipes.INSTANCE.recipeNameMap.containsKey("chem.leafia.battery_electro"))) {
+			throw new AssertionError("Missing chem.leafia.battery_electro despite BATTERY_ELECTRO existing");
+		}
+
+		ItemStack mysticShieldOut = SolBlasterRecipes.processItem(new ItemStack(Wave4CombatRegistrar.fissite_shield));
+		if (mysticShieldOut == null || mysticShieldOut.getItem() != Wave4CombatRegistrar.mysticite_shield) {
+			throw new AssertionError("SolBlasterRecipes fissite_shield -> mysticite_shield failed: " + mysticShieldOut);
+		}
+
+		if (!hasCraftingOutput(Wave4GearRegistrar.fuzzy_identifier, 0)
+				|| !hasCraftingOutput(Wave4GearRegistrar.radglasses, 0)
+				|| !hasCraftingOutput(Wave4CombatRegistrar.steel_shield, 0)
+				|| !hasCraftingOutput(Wave4CombatRegistrar.am_rifle, 0)) {
+			throw new AssertionError("Missing expected Wave 4 crafting recipes");
+		}
+
+		try {
+			int nullMeta = EnumGrenadeFilling.valueOf("NULL").ordinal();
+			int solMeta = EnumGrenadeFilling.valueOf("SOL").ordinal();
+			if (!hasCraftingOutput(ModItems.grenade_filling, nullMeta)
+					|| !hasCraftingOutput(ModItems.grenade_filling, solMeta)) {
+				throw new AssertionError("Missing grenade_filling NULL/SOL crafting recipes");
+			}
+		} catch (IllegalArgumentException ignored) {
+		}
+
+		JsonObject out = new JsonObject();
+		out.addProperty("itemCount", expectedItems.length);
+		out.addProperty("blockCount", expectedBlocks.length);
+		out.addProperty("achievementCount", AddonAdvancements.page.getAchievements().size());
+		out.addProperty("airburstCount", AirbustMissiles.defaultAirDetonationMissiles.size());
+		out.addProperty("digammaBiomeId", AddonBiomes.digamma.biomeID);
+		out.addProperty("hasBatteryElectroEnum", hasBatteryElectroEnum);
+		return out;
+	}
+
+	private static JsonObject handlePlaceWave4Showcase(JsonObject args) {
+		WorldServer world = requireWorld(args);
+		EntityPlayerMP placer = findPlayer(args);
+		JsonObject coords = new JsonObject();
+
+		addCoreCoord(coords, "test_ff_source", placeBlockOrDummyable(world, placer, Wave4GearRegistrar.test_ff_source, -5, 4, -5, 0));
+		addCoreCoord(coords, "test_ff_tank", placeBlockOrDummyable(world, placer, Wave4GearRegistrar.test_ff_tank, -3, 4, -5, 0));
+		addCoreCoord(coords, "test_blackhole_render", placeBlockOrDummyable(world, placer, Wave4GearRegistrar.test_blackhole_render, -1, 5, -5, 0));
+		addCoreCoord(coords, "test_fluid_voider", placeBlockOrDummyable(world, placer, Wave4GearRegistrar.test_fluid_voider, 1, 4, -5, 0));
+		addCoreCoord(coords, "test_render", placeBlockOrDummyable(world, placer, Wave4GearRegistrar.test_render, 3, 4, -5, 0));
+		addCoreCoord(coords, "test_circle", placeBlockOrDummyable(world, placer, Wave4GearRegistrar.test_circle, 5, 4, -5, 0));
+
+		String[][] expectedTEs = new String[][] {
+				{"test_ff_source", "com.ntmcursed.contents.debug.ff_test.source.DebugSourceTE"},
+				{"test_ff_tank", "com.ntmcursed.contents.debug.ff_test.tank.DebugTankTE"},
+				{"test_blackhole_render", "com.ntmcursed.contents.debug.blackhole_test.DebugBHTE"},
+				{"test_fluid_voider", "com.ntmcursed.contents.debug.fluid_voider.VoiderTE"},
+				{"test_render", "com.ntmcursed.contents.debug.render_test.DebugRenderTestTE"}
+		};
+		for (String[] spec : expectedTEs) {
+			JsonObject pos = coords.getAsJsonObject(spec[0]);
+			TileEntity te = world.getTileEntity(pos.get("x").getAsInt(), pos.get("y").getAsInt(), pos.get("z").getAsInt());
+			if (te == null || !spec[1].equals(te.getClass().getName())) {
+				throw new AssertionError("Wave4 showcase TE mismatch for " + spec[0] + ": expected " + spec[1]
+						+ " got " + (te != null ? te.getClass().getName() : "null"));
+			}
+			te.updateEntity();
+		}
+
+		// Spawn stationary/high-altitude missile, AM beam, and Digamma NullEntity for entity registration/tick check
+		CustomNukeMissileEntity missile = new CustomNukeMissileEntity(world, 6.5F, 24.0F, -6.5F, 6, -6, 10.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
+		missile.motionX = 0.0D;
+		missile.motionY = 0.0D;
+		missile.motionZ = 0.0D;
+		world.spawnEntityInWorld(missile);
+
+		AMRifleBeam beam = new AMRifleBeam(world);
+		beam.setBulletConfig(GunInit.am_beam);
+		beam.setPosition(-2.0D, 6.0D, -5.0D);
+		beam.headingX = 4.0D;
+		beam.headingY = 0.0D;
+		beam.headingZ = 0.0D;
+		world.spawnEntityInWorld(beam);
+
+		DigammaCrater.NullEntity nullEntity = new DigammaCrater.NullEntity(world);
+		nullEntity.setPosition(0.5D, 5.0D, -3.5D);
+		boolean nullSpawned = world.spawnEntityInWorld(nullEntity);
+
+		// Exercise SellacityRoadChunk, StructuralIntegrityHandler, and LeafiaBlockReplacer
+		SellacityRoadChunk roadChunk = new SellacityRoadChunk(new Random(42L));
+		int roadCells = 0;
+		for (int v : roadChunk.data) {
+			if (v != 0) {
+				roadCells++;
+			}
+		}
+		if (roadCells <= 0) {
+			throw new AssertionError("SellacityRoadChunk generated 0 road cells");
+		}
+		StructuralIntegrityHandler.handleBlockSimulate(world, new BlockPos(3, 4, -5), Blocks.cobblestone);
+		int replacerSize = LeafiaBlockReplacer.specialReplacer.size();
+
+		JsonObject out = new JsonObject();
+		out.add("coords", coords);
+		out.addProperty("verifiedTeCount", expectedTEs.length);
+		out.addProperty("missileId", missile.getEntityId());
+		out.addProperty("beamId", beam.getEntityId());
+		out.addProperty("nullSpawned", nullSpawned);
+		out.addProperty("roadCells", roadCells);
+		out.addProperty("replacerSize", replacerSize);
+		return out;
+	}
+
+	private static JsonObject handleRunWave4Commands(JsonObject args) {
+		MinecraftServer srv = MinecraftServer.getServer();
+		if (srv == null) {
+			throw new IllegalStateException("MinecraftServer is null");
+		}
+		CommandLeaf cmdLeaf = new CommandLeaf();
+		List tabTop = cmdLeaf.addTabCompletionOptions(srv, new String[] { "" });
+		if (tabTop == null || !tabTop.contains("torex") || !tabTop.contains("visualizer") || !tabTop.contains("wand")) {
+			throw new AssertionError("/hbmleaf missing Wave 4 subcommands in tab completion: " + tabTop);
+		}
+		List visSub = cmdLeaf.addTabCompletionOptions(srv, new String[] { "visualizer", "" });
+		if (visSub == null || !visSub.contains("exclude")) {
+			throw new AssertionError("/hbmleaf visualizer missing full Wave 4 tab completion: " + visSub);
+		}
+		int torexResult = srv.getCommandManager().executeCommand(srv, "hbmleaf torex statFac 10 8 -5 10 false");
+		JsonObject out = new JsonObject();
+		out.addProperty("torexResult", torexResult);
+		out.addProperty("tabTopCount", tabTop.size());
+		out.addProperty("visSubCount", visSub.size());
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static JsonObject handleCleanupWave4Entities(JsonObject args) {
+		WorldServer world = requireWorld(args);
+		int removed = 0;
+		List<Entity> loaded = new ArrayList<Entity>((List<Entity>) world.loadedEntityList);
+		for (Entity e : loaded) {
+			if (e instanceof CustomNukeMissileEntity || e instanceof AMRifleBeam
+					|| e instanceof DigammaCrater.NullEntity || e instanceof LCETorex) {
+				e.setDead();
+				removed++;
+			}
+		}
+		JsonObject out = new JsonObject();
+		out.addProperty("removedCount", removed);
+		return out;
 	}
 }

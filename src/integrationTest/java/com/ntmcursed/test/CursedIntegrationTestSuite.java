@@ -926,6 +926,106 @@ public class CursedIntegrationTestSuite {
 		assertZeroClientErrors(BOT1);
 	}
 
+	@Test
+	public void test15_Wave4CombatGearAndWorldgen() {
+		resetArena();
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+
+		JsonObject reg = cmd("server", "verifyWave4Registries");
+		assertTrue("Expected >= 16 Wave 4 items", TestIpcProtocol.getInt(reg, "itemCount", 0) >= 16);
+		assertTrue("Expected >= 10 Wave 4 blocks", TestIpcProtocol.getInt(reg, "blockCount", 0) >= 10);
+		assertTrue("Expected >= 25 Wave 4 achievements", TestIpcProtocol.getInt(reg, "achievementCount", 0) >= 25);
+
+		JsonObject assets = cmd(BOT1, "checkClientAssets");
+		assertEquals("GL error after Wave 4 client init", 0, TestIpcProtocol.getInt(assets, "glError", -1));
+		assertTrue("Expected ntmcursed block sprites > 0",
+				TestIpcProtocol.getInt(assets, "ntmcursedBlockSprites", 0) > 0);
+		assertTrue("Expected ntmcursed item sprites > 0",
+				TestIpcProtocol.getInt(assets, "ntmcursedItemSprites", 0) > 0);
+
+		JsonObject placed = cmd("server", "placeWave4Showcase");
+		assertTrue("Expected >= 5 Wave 4 showcase TEs",
+				TestIpcProtocol.getInt(placed, "verifiedTeCount", 0) >= 5);
+		assertTrue("Expected SellacityRoadChunk > 0 road cells",
+				TestIpcProtocol.getInt(placed, "roadCells", 0) > 0);
+		waitServerTicks(3);
+		waitClientTicks(BOT1, 4);
+
+		setBotCamera(BOT1, BOT1_USER, 0.5D, 8.2D, 3.5D, 0.5D, 5.0D, -5.0D);
+		waitClientFrames(BOT1, 3);
+		captureScreenshot(BOT1, "test15_wave4_combat_gear_world");
+
+		// Open & close item-triggered Wave 4 GUIs (CustomNukeMissileUI + AdvisorUI) via real client use
+		giveItem(BOT1_USER, "ntmcursed:missile_customnuke", 1, 0, 4);
+		selectHotbarSlot(BOT1, 4);
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 3);
+		cmd(BOT1, "useHeldItem");
+		waitServerTicks(3);
+		waitClientTicks(BOT1, 4);
+		JsonObject nukeGuiPing = cmd(BOT1, "ping");
+		assertEquals("Expected CustomNukeMissileUI",
+				"com.ntmcursed.contents.bomb.missile.customnuke.container.CustomNukeMissileUI",
+				TestIpcProtocol.getString(nukeGuiPing, "screen", "none"));
+		cmd(BOT1, "guiClose");
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+
+		giveItem(BOT1_USER, "ntmcursed:advisor", 1, 0, 5);
+		selectHotbarSlot(BOT1, 5);
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 3);
+		cmd(BOT1, "useHeldItem");
+		waitServerTicks(3);
+		waitClientTicks(BOT1, 4);
+		JsonObject advisorGuiPing = cmd(BOT1, "ping");
+		assertEquals("Expected AdvisorUI",
+				"com.ntmcursed.contents.gear.advisor.container.AdvisorUI",
+				TestIpcProtocol.getString(advisorGuiPing, "screen", "none"));
+		cmd(BOT1, "guiClose");
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+		selectHotbarSlot(BOT1, 0);
+
+		cmd("server", "cleanupWave4Entities");
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test16_Wave4CanneryRecipesAndFullAudit() {
+		JsonObject w4Client = cmd(BOT1, "checkWave4ClientState");
+		assertTrue("WIAJ test jar missing", w4Client.get("hasTestJar").getAsBoolean());
+		assertTrue("WIAJ PWR jar missing", w4Client.get("hasPwrJar").getAsBoolean());
+		assertTrue("WIAJ LFTR jar missing", w4Client.get("hasLftrJar").getAsBoolean());
+		assertTrue("Acidic rain client predicate missing", w4Client.get("hasAcidRainPred").getAsBoolean());
+		assertTrue("Rain digamma client predicate missing", w4Client.get("hasRainDigammaPred").getAsBoolean());
+		assertTrue("Digamma music client predicate missing", w4Client.get("hasDigammaPred").getAsBoolean());
+		assertEquals("GL error in Wave 4 client state check", 0, TestIpcProtocol.getInt(w4Client, "glError", -1));
+
+		JsonObject cmdOut = cmd("server", "runWave4Commands");
+		assertTrue("/hbmleaf torex command returned <= 0", TestIpcProtocol.getInt(cmdOut, "torexResult", 0) >= 1);
+		setBotCamera(BOT1, BOT1_USER, -4.5D, 9.0D, 16.0D, 8.0D, 8.0D, -5.0D);
+		waitServerTicks(6);
+		waitClientTicks(BOT1, 6);
+		waitClientFrames(BOT1, 3);
+
+		captureScreenshot(BOT1, "test16_wave4_cannery_debug");
+
+		cmd("server", "cleanupWave4Entities");
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 2);
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
 	private static void verifyOpenAndCloseGui(String bot, String username, JsonObject coords, String key, String expectedGuiClass) {
 		JsonObject c = coords.getAsJsonObject(key);
 		int x = c.get("x").getAsInt();
