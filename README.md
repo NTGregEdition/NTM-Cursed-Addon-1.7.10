@@ -1,3 +1,6 @@
+## Original creator - [Leafia](https://github.com/ntmleafia)
+### 1.12.2 [NTM-Cursed-Addon](https://github.com/ntmleafia/NTM-Cursed-Addon)
+
 # NTM Cursed Addon (Forge 1.7.10 backport)
 
 Separate addon for HBM's Nuclear Tech Mod 1.7.10. This port covers the DFC rework, the DFC parts
