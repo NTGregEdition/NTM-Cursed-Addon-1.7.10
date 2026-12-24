@@ -21,19 +21,11 @@ public class MixinTileEntityLandmine extends TileEntity implements IMixinTileEnt
 
 	@Redirect(
 			method = {"updateEntity", "func_145845_h"},
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;playSoundEffect(DDDLjava/lang/String;FF)V", remap = false),
-			require = 0
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;playSoundEffect(DDDLjava/lang/String;FF)V", remap = true),
+			remap = false,
+			require = 1
 	)
-	private void leafia$onUpdateSoundDev(World instance, double x, double y, double z, String sound, float volume, float pitch) {
-		instance.playSoundEffect(x, y, z, sound, 0.5F, pitch);
-	}
-
-	@Redirect(
-			method = {"updateEntity", "func_145845_h"},
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;func_72908_a(DDDLjava/lang/String;FF)V", remap = false),
-			require = 0
-	)
-	private void leafia$onUpdateSoundSrg(World instance, double x, double y, double z, String sound, float volume, float pitch) {
+	private void leafia$onUpdateSound(World instance, double x, double y, double z, String sound, float volume, float pitch) {
 		instance.playSoundEffect(x, y, z, sound, 0.5F, pitch);
 	}
 

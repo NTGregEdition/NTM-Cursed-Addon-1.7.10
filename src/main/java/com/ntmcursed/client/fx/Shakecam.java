@@ -11,9 +11,11 @@ import java.util.Random;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
-
+import org.lwjgl.opengl.GLContext;
 
 import cpw.mods.fml.common.FMLLog;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 
@@ -23,6 +25,7 @@ import net.minecraft.entity.player.EntityPlayer;
  * right after vanilla has built the camera matrix; the shake is multiplied in front of it so the view rotates around the eye.
  * Everything here runs on the client thread.
  */
+@SideOnly(Side.CLIENT)
 final class Shakecam {
 
 	private static final List<Instance> INSTANCES = new ArrayList<Instance>();
@@ -60,6 +63,14 @@ final class Shakecam {
 		armed = true;
 	}
 
+	private static boolean hasGlContext() {
+		try {
+			return GLContext.getCapabilities() != null;
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
 	/** Camera hook: runs for the first fog event after the camera matrix has been built. */
 	static void applyCamera() {
 
@@ -72,32 +83,39 @@ final class Shakecam {
 			return;
 		}
 
-		EntityPlayer player = Minecraft.getMinecraft().thePlayer;
+		Minecraft mc = Minecraft.getMinecraft();
+		EntityPlayer player = mc != null ? mc.thePlayer : null;
 		double sumBlur = 0.0D;
 		double sumBloom = 0.0D;
+		boolean applyGl = hasGlContext();
 
-		MATRIX.clear();
-		GL11.glMatrixMode(GL11.GL_MODELVIEW);
-		GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MATRIX);
-		GL11.glLoadIdentity();
+		if(applyGl) {
+			MATRIX.clear();
+			GL11.glMatrixMode(GL11.GL_MODELVIEW);
+			GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MATRIX);
+			GL11.glLoadIdentity();
+		}
 
 		for(int i = 0; i < INSTANCES.size(); i++) {
 			Instance instance = INSTANCES.get(i);
 			double distance = 0.0D;
 
 			if(instance.positioned && player != null) {
+				double py = player.boundingBox != null ? player.boundingBox.minY : player.posY;
 				double dx = instance.x - player.posX;
-				double dy = instance.y - player.boundingBox.minY;
+				double dy = instance.y - py;
 				double dz = instance.z - player.posZ;
 				distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
 			}
 
-			double n = instance.render(distance);
+			double n = instance.render(distance, applyGl);
 			sumBlur += Math.pow(n / instance.blurDulling, instance.blurExponent) * 0.005D;
 			sumBloom += Math.pow(n / instance.bloomDulling / 5.0D, instance.bloomExponent) * 0.25D;
 		}
 
-		GL11.glMultMatrix(MATRIX);
+		if(applyGl) {
+			GL11.glMultMatrix(MATRIX);
+		}
 
 		blur = (float) sumBlur;
 		bloom = (float) sumBloom;
@@ -261,8 +279,8 @@ final class Shakecam {
 
 		abstract boolean tick();
 
-		/** Applies the view change to the current matrix and returns the strength used for blur and bloom. */
-		abstract double render(double distance);
+		/** Applies the view change to the current matrix (when GL is active) and returns the strength used for blur and bloom. */
+		abstract double render(double distance, boolean applyGl);
 	}
 
 	/** Random per-tick offset of the view. */
@@ -282,9 +300,11 @@ final class Shakecam {
 		}
 
 		@Override
-		double render(double distance) {
+		double render(double distance, boolean applyGl) {
 			double strength = intensityAt(distance) * timeMultiplier(ticks / 20.0D);
-			GL11.glTranslated(0.04D * offsetX * strength * 2.0D, 0.04D * offsetY * strength * 2.0D, 0.0D);
+			if(applyGl) {
+				GL11.glTranslated(0.04D * offsetX * strength * 2.0D, 0.04D * offsetY * strength * 2.0D, 0.0D);
+			}
 			return strength * 4.0D;
 		}
 	}
@@ -301,16 +321,18 @@ final class Shakecam {
 		}
 
 		@Override
-		double render(double distance) {
+		double render(double distance, boolean applyGl) {
 
 			long now = Math.floorMod(System.currentTimeMillis(), 10000L);
 			timer += Math.floorMod(now - lastMillis, 10000L) / 1.0E3D;
 			lastMillis = now;
 
 			double strength = intensityAt(distance) * timeMultiplier(timer);
-			GL11.glRotated(NOISE.get(timer * speed, 0.0D) * strength, 1.0D, 0.0D, 0.0D);
-			GL11.glRotated(NOISE.get(0.0D, timer * speed) * strength, 0.0D, 1.0D, 0.0D);
-			GL11.glRotated(NOISE.get(timer * speed, timer * speed) * strength, 0.0D, 0.0D, 1.0D);
+			if(applyGl) {
+				GL11.glRotated(NOISE.get(timer * speed, 0.0D) * strength, 1.0D, 0.0D, 0.0D);
+				GL11.glRotated(NOISE.get(0.0D, timer * speed) * strength, 0.0D, 1.0D, 0.0D);
+				GL11.glRotated(NOISE.get(timer * speed, timer * speed) * strength, 0.0D, 0.0D, 1.0D);
+			}
 			return strength * speed;
 		}
 	}

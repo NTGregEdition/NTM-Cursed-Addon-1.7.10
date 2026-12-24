@@ -81,28 +81,12 @@ public abstract class MixinTileEntityRBMKControlAuto extends TileEntityRBMKContr
 		at = @At(
 			value = "INVOKE",
 			target = "Lcom/hbm/tileentity/machine/rbmk/TileEntityRBMKControl;updateEntity()V",
-			remap = false
+			remap = true
 		),
-		require = 0,
+		require = 1,
 		remap = false
 	)
-	private void leafia$onUpdateDev(CallbackInfo ci) {
-		if (leafia$scrammed) {
-			targetLevel = 0.0D;
-		}
-	}
-
-	@Inject(
-		method = {"updateEntity", "func_145845_h"},
-		at = @At(
-			value = "INVOKE",
-			target = "Lcom/hbm/tileentity/machine/rbmk/TileEntityRBMKControl;func_145845_h()V",
-			remap = false
-		),
-		require = 0,
-		remap = false
-	)
-	private void leafia$onUpdateObf(CallbackInfo ci) {
+	private void leafia$onUpdate(CallbackInfo ci) {
 		if (leafia$scrammed) {
 			targetLevel = 0.0D;
 		}

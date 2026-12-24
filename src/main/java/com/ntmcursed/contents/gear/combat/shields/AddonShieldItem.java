@@ -5,6 +5,7 @@ import com.hbm.entity.projectile.EntityBulletBaseMK4;
 import com.hbm.entity.projectile.EntityBulletBaseMK4CL;
 import com.hbm.entity.projectile.EntityBulletBaseNT;
 import com.hbm.entity.projectile.EntityBulletBeamBase;
+import com.hbm.entity.projectile.IBulletBase;
 import com.hbm.util.ContaminationUtil;
 import com.hbm.util.ContaminationUtil.ContaminationType;
 import com.hbm.util.ContaminationUtil.HazardType;
@@ -23,6 +24,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
@@ -39,7 +44,11 @@ import java.util.UUID;
  * 1.7.10 shield item supporting blocking, bullet reflection, counter-hazards, and sneak-charge dashes.
  */
 public class AddonShieldItem extends Item {
+	public static final int CHARGE_COOLDOWN_TICKS = 60;
+	public static final int CHARGE_ACTIVE_TICKS = 15;
+
 	public static final Map<UUID, Integer> chargePrepare = new HashMap<UUID, Integer>();
+	public static final Map<UUID, Integer> chargeCooldown = new HashMap<UUID, Integer>();
 	public static final Map<UUID, Long> chargeCooldownUntil = new HashMap<UUID, Long>();
 
 	private final String materialOreDict;
@@ -69,11 +78,69 @@ public class AddonShieldItem extends Item {
 		return 72000;
 	}
 
+	public static boolean isOnChargeCooldown(World world, UUID id) {
+		Integer cd = chargeCooldown.get(id);
+		if (cd != null && cd.intValue() > 0) {
+			return true;
+		}
+		Long cooldownEnd = chargeCooldownUntil.get(id);
+		return cooldownEnd != null && world != null && world.getTotalWorldTime() < cooldownEnd.longValue();
+	}
+
+	/**
+	 * Server-side per-world-tick update for active shield charge dashes:
+	 * ticks down {@link #chargeCooldown} and damages/slows entities collided with during the first 15 ticks.
+	 */
+	public static void tickChargeDash(World world, EntityPlayer plr) {
+		if (world == null || world.isRemote || plr == null) {
+			return;
+		}
+		UUID id = plr.getUniqueID();
+		Integer cdObj = chargeCooldown.get(id);
+		int cooldown = cdObj != null ? cdObj.intValue() : 0;
+		if (cooldown <= 0) {
+			Long until = chargeCooldownUntil.get(id);
+			if (until != null && world.getTotalWorldTime() >= until.longValue()) {
+				chargeCooldownUntil.remove(id);
+			}
+			return;
+		}
+		if (cooldown > CHARGE_COOLDOWN_TICKS - CHARGE_ACTIVE_TICKS) {
+			double minY = plr.boundingBox != null ? plr.boundingBox.minY : plr.posY;
+			double maxY = plr.boundingBox != null ? plr.boundingBox.maxY : (plr.posY + plr.getEyeHeight());
+			double halfWidth = plr.width * 0.5D + 0.35D;
+			AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
+				plr.posX - halfWidth,
+				minY - 0.5D,
+				plr.posZ - halfWidth,
+				plr.posX + halfWidth,
+				maxY + 0.05D,
+				plr.posZ + halfWidth
+			);
+			@SuppressWarnings("unchecked")
+			List<Entity> entities = world.getEntitiesWithinAABBExcludingEntity(plr, box);
+			for (int i = 0; i < entities.size(); i++) {
+				Entity entity = entities.get(i);
+				if (entity instanceof EntityLivingBase && !entity.isDead) {
+					EntityLivingBase living = (EntityLivingBase) entity;
+					living.attackEntityFrom(DamageSource.causePlayerDamage(plr), 8.0F);
+					living.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 20 * 8, 0));
+				}
+			}
+		}
+		int next = cooldown - 1;
+		if (next > 0) {
+			chargeCooldown.put(id, Integer.valueOf(next));
+		} else {
+			chargeCooldown.remove(id);
+			chargeCooldownUntil.remove(id);
+		}
+	}
+
 	@Override
 	public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
 		if (!world.isRemote && (this == Wave4CombatRegistrar.mysticite_shield || this == Wave4CombatRegistrar.fissite_shield)) {
-			Long cooldownEnd = chargeCooldownUntil.get(player.getUniqueID());
-			if (cooldownEnd != null && world.getTotalWorldTime() < cooldownEnd.longValue()) {
+			if (isOnChargeCooldown(world, player.getUniqueID())) {
 				return stack;
 			}
 		}
@@ -96,23 +163,30 @@ public class AddonShieldItem extends Item {
 		}
 		EntityPlayer plr = (EntityPlayer) entity;
 		UUID id = plr.getUniqueID();
-		if (plr.getHeldItem() != stack) {
+		ItemStack held = plr.getHeldItem();
+		if (held != stack) {
+			if (held == null || !(held.getItem() instanceof AddonShieldItem)) {
+				chargePrepare.remove(id);
+			}
 			return;
 		}
 		if (this == Wave4CombatRegistrar.mysticite_shield || this == Wave4CombatRegistrar.fissite_shield) {
 			if (plr.isBlocking() && plr.isSneaking()) {
-				Long cooldownEnd = chargeCooldownUntil.get(id);
-				if (cooldownEnd == null || world.getTotalWorldTime() >= cooldownEnd.longValue()) {
+				if (!isOnChargeCooldown(world, id)) {
 					Integer cur = chargePrepare.get(id);
 					int value = (cur != null ? cur.intValue() : 0) + 1;
 					if (value < 20) {
 						chargePrepare.put(id, Integer.valueOf(value));
 					} else {
 						chargePrepare.remove(id);
-						chargeCooldownUntil.put(id, Long.valueOf(world.getTotalWorldTime() + 60L));
+						chargeCooldown.put(id, Integer.valueOf(CHARGE_COOLDOWN_TICKS));
+						chargeCooldownUntil.put(id, Long.valueOf(world.getTotalWorldTime() + CHARGE_COOLDOWN_TICKS));
 						plr.clearItemInUse();
 						Vec3 fwd = getVectorForRotation(0.0F, plr.rotationYaw);
 						Vec3 dash = Vec3.createVectorHelper(fwd.xCoord * 1.75D, fwd.yCoord * 1.75D + 0.4D, fwd.zCoord * 1.75D);
+						plr.motionX = dash.xCoord;
+						plr.motionY = dash.yCoord;
+						plr.motionZ = dash.zCoord;
 						LeafiaCustomPacket.__start(new SyncVelocityPacket(dash)).__sendToClient(plr);
 					}
 				}
@@ -143,7 +217,8 @@ public class AddonShieldItem extends Item {
 			if (attacker instanceof AMRifleBeam) {
 				return false;
 			}
-			if (attacker instanceof EntityBullet
+			if (attacker instanceof IBulletBase
+					|| attacker instanceof EntityBullet
 					|| attacker instanceof EntityBulletBaseMK4
 					|| attacker instanceof EntityBulletBaseNT
 					|| attacker instanceof EntityBulletBaseMK4CL
@@ -151,6 +226,9 @@ public class AddonShieldItem extends Item {
 				if (stack.getMaxDamage() > 0) {
 					int duraCost = Math.max(1, (int) calBulletDamage(amount));
 					stack.damageItem(duraCost, player);
+					if (stack.stackSize <= 0) {
+						player.destroyCurrentEquippedItem();
+					}
 				}
 				return true;
 			}

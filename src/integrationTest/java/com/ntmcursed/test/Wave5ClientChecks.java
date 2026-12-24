@@ -6,24 +6,37 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.hbm.blocks.ModBlocks;
+import com.ntmcursed.contents.machines.elevators.ElevatorNetPackets.EvRadioServerPacket;
+import com.ntmcursed.contents.machines.elevators.items.radio.EvRadioItem;
+import com.ntmcursed.contents.machines.elevators.items.radio.EvRadioItem.ElevatorMusic;
+import com.ntmcursed.contents.machines.reactors.apr.blocks.core.APRCoreTE;
+import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.terminal.PWRTerminalTE;
+import com.ntmcursed.database.ImpactSeismic;
 import com.ntmcursed.init.Wave1BRegistrar;
 import com.ntmcursed.init.Wave2PwrCoreRegistrar;
 import com.ntmcursed.init.Wave3AmsRegistrar;
 import com.ntmcursed.init.Wave3AprRegistrar;
 import com.ntmcursed.init.Wave3HeatexRegistrar;
 import com.ntmcursed.init.Wave3LftrRegistrar;
+import com.ntmcursed.net.CursedNet;
+import com.ntmcursed.render.LCERenderSpinnyLight;
 import com.ntmcursed.test.ScreenshotVerifier.DiffResult;
 import com.ntmcursed.test.ScreenshotVerifier.VerificationResult;
 import com.ntmcursed.test.ipc.TestIpcProtocol;
+import com.ntmcursed.test.ipc.TestIpcProtocol.TestCommandHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import org.lwjgl.opengl.GL11;
@@ -87,7 +100,192 @@ public final class Wave5ClientChecks {
 			"desc.ntmcursed.crate_labelling"
 	};
 
+	static {
+		registerWave6ClientHandlers();
+	}
+
 	private Wave5ClientChecks() {
+	}
+
+	/**
+	 * Registers Wave 5/6 client IPC handlers dynamically on {@link CursedSelfTestMod}.
+	 */
+	public static void registerWave6ClientHandlers() {
+		CursedSelfTestMod.registerClientHandler("wave6_get_client_parity", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return getWave6ClientParity();
+			}
+		});
+		CursedSelfTestMod.registerClientHandler("wave5_check_client_tile", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return checkClientTileState(Minecraft.getMinecraft(), args);
+			}
+		});
+		CursedSelfTestMod.registerClientHandler("wave6_send_ev_radio_save", new TestCommandHandler() {
+			@Override
+			public JsonObject handle(JsonObject args) {
+				return sendEvRadioSave(Minecraft.getMinecraft(), args);
+			}
+		});
+	}
+
+	/**
+	 * Reports Wave 6 client parity state: optional {@link LCERenderSpinnyLight} TESR binding
+	 * (when {@code TileEntitySpinnyLight} exists at runtime), compiled GL cone display lists,
+	 * and live {@link ImpactSeismic#seismic} value.
+	 */
+	@SuppressWarnings("unchecked")
+	public static JsonObject getWave6ClientParity() {
+		JsonObject out = new JsonObject();
+		boolean spinnyTePresent = false;
+		String spinnyTeClass = "none";
+		String spinnyRendererClass = "none";
+		boolean spinnyIsLce = false;
+
+		Map<?, ?> map = TileEntityRendererDispatcher.instance != null
+				? TileEntityRendererDispatcher.instance.mapSpecialRenderers
+				: null;
+		if (map != null) {
+			String[] candidateTeNames = new String[] {
+					"com.hbm.tileentity.deco.TileEntitySpinnyLight",
+					"com.ntmcursed.contents.building.light.TileEntitySpinnyLight",
+					"com.ntmcursed.contents.building.spinny.TileEntitySpinnyLight",
+					"com.ntmcursed.contents.building.TileEntitySpinnyLight",
+					"com.ntmcursed.contents.machines.misc.TileEntitySpinnyLight",
+					"com.ntmcursed.tileentity.TileEntitySpinnyLight"
+			};
+			for (String clsName : candidateTeNames) {
+				try {
+					Class<?> teCls = Class.forName(clsName);
+					spinnyTePresent = true;
+					spinnyTeClass = teCls.getName();
+					Object renderer = map.get(teCls);
+					if (renderer != null) {
+						spinnyRendererClass = renderer.getClass().getName();
+						spinnyIsLce = renderer instanceof LCERenderSpinnyLight;
+					}
+					break;
+				} catch (ClassNotFoundException ignored) {
+				}
+			}
+			if (!spinnyIsLce) {
+				for (Map.Entry<?, ?> entry : map.entrySet()) {
+					Object key = entry.getKey();
+					Object val = entry.getValue();
+					if (val instanceof LCERenderSpinnyLight) {
+						spinnyTePresent = true;
+						spinnyTeClass = key instanceof Class ? ((Class<?>) key).getName() : String.valueOf(key);
+						spinnyRendererClass = val.getClass().getName();
+						spinnyIsLce = true;
+						break;
+					}
+					if ("none".equals(spinnyRendererClass) && key instanceof Class
+							&& ((Class<?>) key).getSimpleName().contains("SpinnyLight") && val != null) {
+						spinnyTePresent = true;
+						spinnyTeClass = ((Class<?>) key).getName();
+						spinnyRendererClass = val.getClass().getName();
+						spinnyIsLce = val instanceof LCERenderSpinnyLight;
+					}
+				}
+			}
+		}
+
+		// Verify LCERenderSpinnyLight cone display lists compile cleanly on the active GL context
+		LCERenderSpinnyLight.ensureConeMeshes();
+		int coneMeshCount = LCERenderSpinnyLight.coneMeshes != null ? LCERenderSpinnyLight.coneMeshes.length : 0;
+		boolean coneMeshesValid = coneMeshCount > 0;
+		if (LCERenderSpinnyLight.coneMeshes != null) {
+			for (int i = 0; i < LCERenderSpinnyLight.coneMeshes.length; i++) {
+				if (LCERenderSpinnyLight.coneMeshes[i] <= 0) {
+					coneMeshesValid = false;
+					break;
+				}
+			}
+		}
+
+		out.addProperty("spinnyLightTePresent", spinnyTePresent);
+		out.addProperty("spinnyLightTeClass", spinnyTeClass);
+		out.addProperty("spinnyLightRenderer", spinnyRendererClass);
+		out.addProperty("spinnyLightIsLce", spinnyIsLce);
+		out.addProperty("spinnyLightConeMeshCount", coneMeshCount);
+		out.addProperty("spinnyLightConeMeshesValid", coneMeshesValid);
+		out.addProperty("impactSeismic", (double) ImpactSeismic.seismic);
+		out.addProperty("glError", GL11.glGetError());
+		return out;
+	}
+
+	/**
+	 * Checks whether the client world has loaded a TileEntity (and synced PWR/APR state)
+	 * and reports the client player's current hotbar slot and held item.
+	 */
+	public static JsonObject checkClientTileState(Minecraft mc, JsonObject params) {
+		if (mc == null || mc.theWorld == null || mc.thePlayer == null) {
+			throw new IllegalStateException("Client world/player not initialized");
+		}
+		JsonObject out = new JsonObject();
+		if (params != null && params.has("x") && params.has("y") && params.has("z")) {
+			int x = TestIpcProtocol.getInt(params, "x", 0);
+			int y = TestIpcProtocol.getInt(params, "y", 4);
+			int z = TestIpcProtocol.getInt(params, "z", 0);
+			boolean chunkLoaded = mc.theWorld.blockExists(x, y, z);
+			TileEntity te = chunkLoaded ? mc.theWorld.getTileEntity(x, y, z) : null;
+			out.addProperty("chunkLoaded", chunkLoaded);
+			out.addProperty("present", te != null);
+			out.addProperty("teClass", te != null ? te.getClass().getName() : "none");
+			if (te instanceof PWRTerminalTE) {
+				boolean hasCore = ((PWRTerminalTE) te).getLinkedCoreDiagnosis() != null;
+				out.addProperty("pwrHasCore", hasCore);
+			}
+			if (te instanceof APRCoreTE) {
+				APRCoreTE apr = (APRCoreTE) te;
+				out.addProperty("aprAssembled", apr.assembled);
+				out.addProperty("aprChamberCount", apr.chambers.size());
+				out.addProperty("aprChamberDataCount", apr.chamberDatas.size());
+			}
+		}
+
+		int slot = mc.thePlayer.inventory.currentItem;
+		ItemStack held = mc.thePlayer.getHeldItem();
+		out.addProperty("currentSlot", slot);
+		out.addProperty("heldItemClass", held != null && held.getItem() != null ? held.getItem().getClass().getName() : "none");
+		out.addProperty("heldItemName", held != null && held.getItem() != null
+				? String.valueOf(Item.itemRegistry.getNameForObject(held.getItem()))
+				: "none");
+		if (held != null && held.getTagCompound() != null) {
+			NBTTagCompound tag = held.getTagCompound();
+			if (tag.hasKey("up")) out.addProperty("heldNbtUp", tag.getString("up"));
+			if (tag.hasKey("down")) out.addProperty("heldNbtDown", tag.getString("down"));
+			if (tag.hasKey("idle")) out.addProperty("heldNbtIdle", tag.getString("idle"));
+		}
+		return out;
+	}
+
+	/**
+	 * Sends a real {@link EvRadioServerPacket#save(int, int, int)} packet from the client
+	 * while holding an {@link EvRadioItem} to verify server-side NBT persistence over the network.
+	 */
+	public static JsonObject sendEvRadioSave(Minecraft mc, JsonObject params) {
+		if (mc == null || mc.thePlayer == null) {
+			throw new IllegalStateException("Client player not initialized");
+		}
+		ItemStack held = mc.thePlayer.getHeldItem();
+		if (held == null || !(held.getItem() instanceof EvRadioItem)) {
+			throw new AssertionError("Client must hold EvRadioItem before sending EvRadioServerPacket.save, got "
+					+ (held != null && held.getItem() != null ? held.getItem().getClass().getName() : "null")
+					+ " in slot " + mc.thePlayer.inventory.currentItem);
+		}
+		int up = params != null ? TestIpcProtocol.getInt(params, "up", ElevatorMusic.LOCAL_FORECAST.ordinal()) : ElevatorMusic.LOCAL_FORECAST.ordinal();
+		int down = params != null ? TestIpcProtocol.getInt(params, "down", ElevatorMusic.ELEVATOR_JAM.ordinal()) : ElevatorMusic.ELEVATOR_JAM.ordinal();
+		int idle = params != null ? TestIpcProtocol.getInt(params, "idle", ElevatorMusic.LOCAL_FORECAST.ordinal()) : ElevatorMusic.LOCAL_FORECAST.ordinal();
+		CursedNet.wrapper.sendToServer(EvRadioServerPacket.save(up, down, idle));
+		JsonObject out = new JsonObject();
+		out.addProperty("sent", true);
+		out.addProperty("up", up);
+		out.addProperty("down", down);
+		out.addProperty("idle", idle);
+		return out;
 	}
 
 	/**
@@ -324,7 +522,7 @@ public final class Wave5ClientChecks {
 		}
 		if ("nuclear".equals(mode)) {
 			invokePostFxVoid(postFxCls, "clearTestOverrides");
-			invokePostFxFloat(postFxCls, "setTestNuclearIntensity", intensity >= 0.0F ? intensity : 1.5F);
+			invokePostFxFloat(postFxCls, "setTestNuclearIntensity", intensity >= 0.0F ? intensity : 0.08F);
 			JsonObject out = readPostFxStatus(postFxCls);
 			int glErr = GL11.glGetError();
 			if (glErr != GL11.GL_NO_ERROR) {
@@ -376,10 +574,10 @@ public final class Wave5ClientChecks {
 
 			baselineTex = copyFramebufferToTexture(w, h);
 
-			// 1. Nuclear (bloom + blur)
+			// 1. Nuclear (bloom + blur) — use realistic shockwave bloom strength (0.08 -> ~1.92x peak glow without total whiteout)
 			blitTextureToScreen(baselineTex, w, h);
 			invokePostFxVoid(postFxCls, "clearTestOverrides");
-			invokePostFxFloat(postFxCls, "setTestNuclearIntensity", 1.5F);
+			invokePostFxFloat(postFxCls, "setTestNuclearIntensity", 0.08F);
 			renderMethod.invoke(null);
 			assertCleanGl("PostFx nuclear");
 			File nuclearFile = ScreenshotVerifier.captureOnClientThread(screenshotBaseDir, "wave5_postfx_nuclear");
@@ -413,6 +611,9 @@ public final class Wave5ClientChecks {
 			DiffResult digammaDiff = ScreenshotVerifier.meanDiff(baseFile, digammaFile);
 			DiffResult desatDiff = ScreenshotVerifier.meanDiff(baseFile, desatFile);
 			DiffResult nuclearDiff = ScreenshotVerifier.meanDiff(baseFile, nuclearFile);
+			if (nuclearDiff.changedPixels <= 0) {
+				throw new AssertionError("Nuclear bloom/blur shader output did not visibly differ from baseline frame");
+			}
 			if (digammaDiff.changedPixels <= 0) {
 				throw new AssertionError("Digamma shader output did not visibly differ from baseline frame");
 			}

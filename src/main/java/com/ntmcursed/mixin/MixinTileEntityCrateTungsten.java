@@ -34,7 +34,7 @@ public abstract class MixinTileEntityCrateTungsten extends TileEntityCrateBase i
 
 	@Inject(method = {"updateEntity", "func_145845_h"}, at = @At("HEAD"), remap = false)
 	private void dfc$subscribeSpk(CallbackInfo ci) {
-		if(worldObj.isRemote) return;
+		if(CursedConfig.disableAddonDFC || worldObj == null || worldObj.isRemote) return;
 		for(ForgeDirection dir : ForgeDirection.VALID_DIRECTIONS)
 			trySubscribeSPK(worldObj, xCoord + dir.offsetX, yCoord + dir.offsetY, zCoord + dir.offsetZ, dir);
 	}
@@ -68,6 +68,8 @@ public abstract class MixinTileEntityCrateTungsten extends TileEntityCrateBase i
 		if(CursedConfig.disableAddonDFC) return;
 		ci.cancel();
 		heatTimer = 5;
+		World activeWorld = world != null ? world : worldObj;
+		boolean changed = false;
 
 		for(int i = 0; i < slots.length; i++) {
 			ItemStack stack = slots[i];
@@ -77,19 +79,26 @@ public abstract class MixinTileEntityCrateTungsten extends TileEntityCrateBase i
 
 			long flux = DfcRecipes.getRequiredFlux(stack);
 			long required = (long) (flux * 0.9D);
-			if(flux >= 0 && energy > required && 0.001D > stack.stackSize * worldObj.rand.nextDouble() * ((double) required / (double) energy)) {
+			if(flux >= 0 && energy > required && activeWorld != null
+					&& 0.001D > stack.stackSize * activeWorld.rand.nextDouble() * ((double) required / (double) energy)) {
 				ItemStack sparked = DfcRecipes.getOutput(stack);
 				if(sparked != null) result = sparked;
 			}
 
-			if(stack.getItem() == ModItems.crucible && stack.getItemDamage() > 0 && energy > 10000000)
+			if(stack.getItem() == ModItems.crucible && stack.getItemDamage() > 0 && energy > 10000000L)
 				result = new ItemStack(ModItems.crucible, 1, 0);
 
 			int size = stack.stackSize;
 			if(result != null && result.stackSize * size <= result.getMaxStackSize()) {
 				slots[i] = result.copy();
 				slots[i].stackSize *= size;
+				changed = true;
 			}
+		}
+
+		dfc$spk = energy;
+		if(changed && activeWorld != null && !activeWorld.isRemote) {
+			markDirty();
 		}
 	}
 }

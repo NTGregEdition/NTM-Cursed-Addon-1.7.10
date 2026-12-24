@@ -1,12 +1,11 @@
 package com.ntmcursed.contents.machines.reactors.pwr.blocks.components.port;
 
-import api.hbm.fluidmk2.IFluidStandardReceiverMK2;
-import api.hbm.fluidmk2.IFluidStandardSenderMK2;
+import api.hbm.fluidmk2.IFluidStandardTransceiverMK2;
 import com.hbm.inventory.fluid.tank.FluidTank;
 import com.ntmcursed.contents.machines.reactors.pwr.PWRData;
 import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.PWRAssignableEntity;
 
-public class PWRPortTE extends PWRAssignableEntity implements IFluidStandardReceiverMK2, IFluidStandardSenderMK2 {
+public class PWRPortTE extends PWRAssignableEntity implements IFluidStandardTransceiverMK2 {
 	@Override
 	public FluidTank[] getReceivingTanks() {
 		PWRData core = getCoreByCorePos();
@@ -38,6 +37,23 @@ public class PWRPortTE extends PWRAssignableEntity implements IFluidStandardRece
 			return core.tanks;
 		}
 		return FluidTank.EMPTY_ARRAY;
+	}
+
+	@Override
+	public void validate() {
+		super.validate();
+		this.isLoaded = true;
+	}
+
+	@Override
+	public void onChunkUnload() {
+		this.isLoaded = false;
+		super.onChunkUnload();
+	}
+
+	@Override
+	public boolean isLoaded() {
+		return this.isLoaded && !this.isInvalid();
 	}
 
 	@Override

@@ -38,26 +38,12 @@ public class MixinRenderRBMKFuelChannel {
 		at = @At(
 			value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/Tessellator;setColorRGBA_F(FFFF)V",
-			remap = false
+			remap = true
 		),
-		require = 0,
+		require = 1,
 		remap = false
 	)
-	private void leafia$colorCherenkovDev(Tessellator instance, float r, float g, float b, float a) {
-		RBMKRenderHooks.applyCherenkovColor(instance, r, g, b, a);
-	}
-
-	@Redirect(
-		method = {"renderTileEntityAt", "func_147500_a"},
-		at = @At(
-			value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/Tessellator;func_78369_a(FFFF)V",
-			remap = false
-		),
-		require = 0,
-		remap = false
-	)
-	private void leafia$colorCherenkovObf(Tessellator instance, float r, float g, float b, float a) {
+	private void leafia$colorCherenkov(Tessellator instance, float r, float g, float b, float a) {
 		RBMKRenderHooks.applyCherenkovColor(instance, r, g, b, a);
 	}
 }

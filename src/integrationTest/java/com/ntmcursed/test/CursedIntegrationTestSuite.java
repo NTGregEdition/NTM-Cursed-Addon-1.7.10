@@ -14,7 +14,14 @@ import org.junit.FixMethodOrder;
 import org.junit.Test;
 import org.junit.runners.MethodSorters;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.Assert.*;
 
@@ -1056,6 +1063,9 @@ public class CursedIntegrationTestSuite {
 
 	@Test
 	public void test18_DeepFunctionalReactorsMachinesAndGuis() throws Exception {
+		// Ensure Wave5ClientChecks handlers (wave5_check_client_tile, etc.) are registered on client-1
+		cmd(BOT1, "verifyPostFxShaders", cmdArg("mode", "status"));
+
 		JsonObject setupArgs = new JsonObject();
 		setupArgs.addProperty("username", BOT1_USER);
 		JsonObject setup = cmd("server", "setupLivePwrAndMachines", setupArgs);
@@ -1067,7 +1077,19 @@ public class CursedIntegrationTestSuite {
 		assertTrue("Live PWR hotCoolantFill <= 0", TestIpcProtocol.getInt(pwr, "hotCoolantFill", 0) > 0);
 		assertTrue("Live PWR steamFill <= 0", TestIpcProtocol.getInt(pwr, "steamFill", 0) > 0);
 
-		// Open & verify all 11 real server+client GUIs across subsystems
+		// Teleport Bot1 into the Wave 5 showcase zone and let chunks + TileEntities stream to client-1
+		cmd("server", "executeCommand", cmdArg("command", "/time set 6000"));
+		setBotCamera(BOT1, BOT1_USER, 646.0D, 8.5D, 114.0D, 656.0D, 6.5D, 104.0D);
+		waitServerTicks(12);
+		waitClientTicks(BOT1, 12);
+		waitClientFrames(BOT1, 6);
+		JsonObject showcaseShot = captureScreenshot(BOT1, "wave5_live_pwr_showcase");
+		assertTrue("Wave 5 live PWR showcase variance too low",
+				TestIpcProtocol.getDouble(showcaseShot, "luminanceVariance", 0.0) > 10.0);
+
+		JsonObject coords = setup.getAsJsonObject("coords");
+
+		// Open & verify all 11 real server+client GUIs across subsystems, with screenshots verified by ScreenshotVerifier
 		String[][] guis = new String[][] {
 				{"pwr", "PWRTerminalUI"},
 				{"zirnox", "ZirnoxGUI"},
@@ -1082,25 +1104,60 @@ public class CursedIntegrationTestSuite {
 				{"difurnace_rtg", "GUIMachineDiFurnaceRTG"}
 		};
 		for (String[] g : guis) {
+			String key = g[0];
+			String expectedSimple = g[1];
+			if ("advisor".equals(key)) {
+				selectHotbarSlot(BOT1, 5);
+				waitServerTicks(2);
+				waitClientTicks(BOT1, 4);
+				waitForClientHeldItem(BOT1, 5, "advisor");
+			} else if ("missile".equals(key)) {
+				selectHotbarSlot(BOT1, 4);
+				waitServerTicks(2);
+				waitClientTicks(BOT1, 4);
+				waitForClientHeldItem(BOT1, 4, "missile_customnuke");
+			} else {
+				selectHotbarSlot(BOT1, 1);
+				JsonObject mCoord = coords.has(key) ? coords.getAsJsonObject(key)
+						: ("pwr".equals(key) ? coords.getAsJsonObject("pwr_terminal") : null);
+				assertNotNull("Missing coordinates for Wave 5 machine '" + key + "'", mCoord);
+				int mx = mCoord.get("x").getAsInt();
+				int my = mCoord.get("y").getAsInt();
+				int mz = mCoord.get("z").getAsInt();
+				double standY = "coolant_heatex".equals(key) ? (my + 3.0D) : (my + 1.5D);
+				teleportPlayer(BOT1_USER, mx + 0.5D, standY, mz + 2.5D, 180.0D, 15.0D);
+				waitServerTicks(4);
+				waitClientTicks(BOT1, 5);
+				syncMachineToPlayer(key, BOT1_USER);
+				waitServerTicks(3);
+				waitClientTicks(BOT1, 4);
+				waitForClientTileReady(BOT1, key, mx, my, mz);
+			}
+
 			JsonObject openArgs = new JsonObject();
-			openArgs.addProperty("key", g[0]);
+			openArgs.addProperty("key", key);
 			openArgs.addProperty("username", BOT1_USER);
 			JsonObject opened = cmd("server", "openMachineGuiForPlayer", openArgs);
-			assertTrue("Failed to open GUI for " + g[0], TestIpcProtocol.getBoolean(opened, "opened", false));
+			assertTrue("Failed to open GUI for " + key, TestIpcProtocol.getBoolean(opened, "opened", false));
 			waitServerTicks(3);
 			waitClientTicks(BOT1, 4);
-			waitClientFrames(BOT1, 2);
+			waitClientFrames(BOT1, 3);
 
 			JsonObject checkArgs = new JsonObject();
-			checkArgs.addProperty("expectedClass", g[1]);
+			checkArgs.addProperty("expectedClass", expectedSimple);
 			checkArgs.addProperty("drawFrame", true);
+			checkArgs.addProperty("screenshotName", "wave5_gui_" + key);
 			checkArgs.addProperty("close", true);
 			JsonObject guiRes = cmd(BOT1, "verifyMachineGuiScreen", checkArgs);
-			assertTrue("GUI did not close cleanly: " + g[0], TestIpcProtocol.getBoolean(guiRes, "closed", false));
+			assertTrue("GUI did not close cleanly: " + key, TestIpcProtocol.getBoolean(guiRes, "closed", false));
 			assertEquals(0, TestIpcProtocol.getInt(guiRes, "glError", -1));
+			String shotPath = TestIpcProtocol.getString(guiRes, "screenshotFile", "");
+			assertTrue("Expected verified GUI screenshot for " + key + ", got '" + shotPath + "'",
+					!shotPath.isEmpty() && new File(shotPath).isFile() && new File(shotPath).length() > 0L);
 			waitServerTicks(2);
 			waitClientTicks(BOT1, 2);
 		}
+		selectHotbarSlot(BOT1, 1);
 
 		// Position Bot1 overlooking daytime zone + sky and verify Nuclear, Digamma, and Tom PostFx pipelines
 		cmd("server", "executeCommand", cmdArg("command", "/time set 6000"));
@@ -1110,6 +1167,16 @@ public class CursedIntegrationTestSuite {
 		assertTrue("PostFx digamma did not modify pixels", TestIpcProtocol.getInt(postFxRes, "digammaChangedPixels", 0) > 0);
 		assertTrue("PostFx desat did not modify pixels", TestIpcProtocol.getInt(postFxRes, "desatChangedPixels", 0) > 0);
 		assertEquals(0, TestIpcProtocol.getInt(postFxRes, "glError", -1));
+		File shotsDir = new File(runner.getRunDir(), "screenshots");
+		for (String postShot : new String[] {
+				"wave5_postfx_baseline.png",
+				"wave5_postfx_nuclear.png",
+				"wave5_postfx_digamma.png",
+				"wave5_postfx_desat.png"
+		}) {
+			File f = new File(shotsDir, postShot);
+			assertTrue("Missing PostFx verified screenshot: " + f.getAbsolutePath(), f.isFile() && f.length() > 0L);
+		}
 
 		// Exercise 2-floor Elevator call & movement
 		JsonObject elevBefore = setup.getAsJsonObject("elevator");
@@ -1119,13 +1186,22 @@ public class CursedIntegrationTestSuite {
 		callArgs.addProperty("floor", 2);
 		callArgs.addProperty("username", BOT1_USER);
 		cmd("server", "triggerWave5ZoneAction", callArgs);
-		waitServerTicks(40);
-		JsonObject stateAfterElev = cmd("server", "inspectLiveWave5State");
-		assertTrue("Elevator did not ascend toward floor 2",
-				TestIpcProtocol.getDouble(stateAfterElev.getAsJsonObject("elevator"), "posY", 0.0) > startY + 0.5);
+		// EvChipS6 closes outer/inner doors (~40t) + moveCooldown (10t) + accelerates upward (~15t)
+		double endY = startY;
+		JsonObject stateAfterElev = null;
+		for (int step = 0; step < 14; step++) {
+			waitServerTicks(10);
+			stateAfterElev = cmd("server", "inspectLiveWave5State");
+			endY = TestIpcProtocol.getDouble(stateAfterElev.getAsJsonObject("elevator"), "posY", 0.0);
+			if (endY > startY + 0.5) {
+				break;
+			}
+		}
+		assertTrue("Elevator did not ascend toward floor 2 (startY=" + startY + ", endY=" + endY + ", state="
+				+ (stateAfterElev != null ? stateAfterElev.getAsJsonObject("elevator") : "null") + ")",
+				endY > startY + 0.5);
 
 		// Two-client replication across live PWR control panel + torch + showcase
-		JsonObject coords = setup.getAsJsonObject("coords");
 		JsonObject panelCoord = coords.getAsJsonObject("pwr_panel");
 		JsonObject torchCoord = coords.getAsJsonObject("pwr_torch");
 		int px = panelCoord.get("x").getAsInt();
@@ -1140,10 +1216,14 @@ public class CursedIntegrationTestSuite {
 			waitClientTicks(BOT2, 10);
 			waitClientFrames(BOT2, 5);
 			setBotCamera(BOT2, BOT2_USER, px + 2.5D, py + 2.1D, pz + 4.5D, px, py + 0.2D, pz - 2.0D);
+			waitServerTicks(6);
+			waitClientTicks(BOT2, 8);
 			waitClientFrames(BOT2, 6);
 
 			selectHotbarSlot(BOT1, 1);
 			teleportPlayer(BOT1_USER, px + 0.25D, py + 1.0D, pz + 1.4D, 180.0D, 45.0D);
+			waitServerTicks(2);
+			waitClientTicks(BOT1, 4);
 			JsonObject aim = aimAtControl(BOT1, px, py, pz, 0, px + 0.25D, py + 1.8D, pz + 1.4D);
 			assertEquals(0, TestIpcProtocol.getInt(aim, "selectedControlIndex", -1));
 			cmd(BOT1, "rightClickTarget", coordsObj(px, py, pz));
@@ -1177,6 +1257,200 @@ public class CursedIntegrationTestSuite {
 		assertHeapWithinBudget("server", 768);
 		assertHeapWithinBudget(BOT1, 1024);
 		assertZeroClientErrors(BOT1);
+	}
+
+	@Test
+	public void test19_Wave6FinalParityAndCleanLogs() throws Exception {
+		// Ensure Wave5ClientChecks handlers (wave6_get_client_parity, wave6_send_ev_radio_save) are registered on client-1
+		cmd(BOT1, "verifyPostFxShaders", cmdArg("mode", "status"));
+
+		// 1. Client parity: verify LCERenderSpinnyLight (TESR binding when TileEntitySpinnyLight exists, plus 16 GL cone lists) and ImpactSeismic.seismic
+		JsonObject clientParity = cmd(BOT1, "wave6_get_client_parity");
+		assertEquals("GL error in wave6_get_client_parity", 0, TestIpcProtocol.getInt(clientParity, "glError", -1));
+		if (TestIpcProtocol.getBoolean(clientParity, "spinnyLightTePresent", false)) {
+			assertTrue("Expected LCERenderSpinnyLight bound for TileEntitySpinnyLight, got: " + clientParity,
+					TestIpcProtocol.getBoolean(clientParity, "spinnyLightIsLce", false));
+			assertEquals("com.ntmcursed.render.LCERenderSpinnyLight",
+					TestIpcProtocol.getString(clientParity, "spinnyLightRenderer", ""));
+		}
+		assertEquals("Expected 16 compiled LCERenderSpinnyLight cone meshes",
+				16, TestIpcProtocol.getInt(clientParity, "spinnyLightConeMeshCount", 0));
+		assertTrue("LCERenderSpinnyLight cone display lists invalid: " + clientParity,
+				TestIpcProtocol.getBoolean(clientParity, "spinnyLightConeMeshesValid", false));
+
+		// 2. Server PWRMeshedWreck.rmCache per-tick cleanup check
+		JsonObject rmSeeded = cmd("server", "triggerWave5ZoneAction", cmdArg("action", "wave6_rmcache_seed"));
+		assertTrue("Failed to seed PWRMeshedWreck.rmCache: " + rmSeeded,
+				TestIpcProtocol.getInt(rmSeeded, "sizeAfterPut", 0) >= 1);
+		waitServerTicks(2);
+		JsonObject rmCleared = cmd("server", "triggerWave5ZoneAction", cmdArg("action", "wave6_rmcache_check"));
+		assertTrue("PWRMeshedWreck.rmCache was not cleared after 2 server ticks: " + rmCleared,
+				TestIpcProtocol.getBoolean(rmCleared, "empty", false));
+		assertEquals(0, TestIpcProtocol.getInt(rmCleared, "size", -1));
+
+		// 3. TomSaveData seismic server -> client ImpactSeismic.seismic sync round-trip
+		try {
+			cmd("server", "triggerWave5ZoneAction", wave6SeismicArgs(42.0D));
+			waitServerTicks(3);
+			waitClientTicks(BOT1, 3);
+			JsonObject highSeismic = cmd(BOT1, "wave6_get_client_parity");
+			double syncedHigh = TestIpcProtocol.getDouble(highSeismic, "impactSeismic", 0.0D);
+			assertTrue("Expected client ImpactSeismic.seismic > 1.0 after server set 42.0, got " + syncedHigh,
+					syncedHigh > 1.0D);
+
+			cmd("server", "triggerWave5ZoneAction", wave6SeismicArgs(0.0D));
+			waitServerTicks(3);
+			waitClientTicks(BOT1, 3);
+			JsonObject zeroSeismic = cmd(BOT1, "wave6_get_client_parity");
+			double syncedZero = TestIpcProtocol.getDouble(zeroSeismic, "impactSeismic", -1.0D);
+			assertEquals("Expected client ImpactSeismic.seismic == 0.0 after server reset", 0.0D, syncedZero, 1.0e-5D);
+		} finally {
+			cmd("server", "triggerWave5ZoneAction", wave6SeismicArgs(0.0D));
+		}
+
+		// 4. CommandLeaf subcommands (eases, visualizer, shake ?) run cleanly without exceptions
+		JsonObject leafCmdArgs = cmdArg("action", "wave6_run_commandleaf");
+		leafCmdArgs.addProperty("username", BOT1_USER);
+		JsonObject leafCmdRes = cmd("server", "triggerWave5ZoneAction", leafCmdArgs);
+		assertTrue("CommandLeaf subcommand verification failed: " + leafCmdRes,
+				TestIpcProtocol.getBoolean(leafCmdRes, "ok", false));
+		assertTrue("Expected >= 2 CommandLeaf subcommands executed",
+				TestIpcProtocol.getInt(leafCmdRes, "subcommandsExecuted", 0) >= 2);
+
+		// 5. EvRadioItem NBT persistence via real EvRadioServerPacket.save client -> server round-trip
+		JsonObject giveRadioArgs = cmdArg("action", "wave6_give_ev_radio");
+		giveRadioArgs.addProperty("username", BOT1_USER);
+		giveRadioArgs.addProperty("slot", 3);
+		cmd("server", "triggerWave5ZoneAction", giveRadioArgs);
+		selectHotbarSlot(BOT1, 3);
+		waitServerTicks(2);
+		waitClientTicks(BOT1, 3);
+		waitForClientHeldItem(BOT1, 3, "ev_radio");
+
+		JsonObject radioSaveArgs = new JsonObject();
+		radioSaveArgs.addProperty("up", 0);
+		radioSaveArgs.addProperty("down", 1);
+		radioSaveArgs.addProperty("idle", 0);
+		JsonObject radioSent = cmd(BOT1, "wave6_send_ev_radio_save", radioSaveArgs);
+		assertTrue("Failed to send EvRadioServerPacket.save from client-1",
+				TestIpcProtocol.getBoolean(radioSent, "sent", false));
+		waitServerTicks(4);
+		waitClientTicks(BOT1, 4);
+
+		JsonObject inspectRadioArgs = cmdArg("action", "wave6_inspect_ev_radio");
+		inspectRadioArgs.addProperty("username", BOT1_USER);
+		inspectRadioArgs.addProperty("slot", 3);
+		JsonObject radioState = cmd("server", "triggerWave5ZoneAction", inspectRadioArgs);
+		assertTrue("Server player not holding EvRadioItem: " + radioState,
+				TestIpcProtocol.getBoolean(radioState, "isEvRadio", false));
+		assertTrue("EvRadioItem missing persisted NBT on server: " + radioState,
+				TestIpcProtocol.getBoolean(radioState, "hasNbt", false));
+		assertEquals("LOCAL_FORECAST", TestIpcProtocol.getString(radioState, "up", ""));
+		assertEquals("ELEVATOR_JAM", TestIpcProtocol.getString(radioState, "down", ""));
+		assertEquals("LOCAL_FORECAST", TestIpcProtocol.getString(radioState, "idle", ""));
+		selectHotbarSlot(BOT1, 0);
+
+		// 5b. HazardTypeToxic parity: verify PB/BE/CD/AS toxic hazard registration and potion effect application
+		JsonObject toxicRes = cmd("server", "triggerWave5ZoneAction", cmdArg("action", "wave6_verify_toxic_hazard"));
+		assertTrue("Lead ingot missing HazardTypeToxic: " + toxicRes, TestIpcProtocol.getDouble(toxicRes, "pb", 0.0) > 1.0);
+		assertTrue("Beryllium ingot missing HazardTypeToxic: " + toxicRes, TestIpcProtocol.getDouble(toxicRes, "be", 0.0) > 1.0);
+		assertTrue("Cadmium ingot missing HazardTypeToxic: " + toxicRes, TestIpcProtocol.getDouble(toxicRes, "cd", 0.0) >= 4.0);
+		assertTrue("Arsenic ingot missing HazardTypeToxic: " + toxicRes, TestIpcProtocol.getDouble(toxicRes, "as", 0.0) >= 8.0);
+		assertTrue("HazardTypeToxic did not apply Weakness: " + toxicRes, TestIpcProtocol.getBoolean(toxicRes, "hasWeakness", false));
+		assertTrue("HazardTypeToxic did not apply Slowness: " + toxicRes, TestIpcProtocol.getBoolean(toxicRes, "hasSlowness", false));
+		assertTrue("HazardTypeToxic did not apply Hunger: " + toxicRes, TestIpcProtocol.getBoolean(toxicRes, "hasHunger", false));
+
+		// 6. Clean mixin logs audit: assert ZERO "@Redirect conflict" lines in server.log and client-1.log
+		File runDir = runner.getRunDir();
+		assertNoRedirectConflictsInLog(new File(runDir, "server.log"));
+		assertNoRedirectConflictsInLog(new File(runDir, "client-1.log"));
+
+		assertHeapWithinBudget("server", 768);
+		assertHeapWithinBudget(BOT1, 1024);
+		assertZeroClientErrors(BOT1);
+	}
+
+	private static void syncMachineToPlayer(String key, String username) {
+		JsonObject args = cmdArg("action", "syncMachineToPlayer");
+		args.addProperty("key", key);
+		args.addProperty("username", username);
+		cmd("server", "triggerWave5ZoneAction", args);
+	}
+
+	private static void waitForClientTileReady(String bot, String key, int x, int y, int z) {
+		JsonObject last = null;
+		for (int attempt = 0; attempt < 10; attempt++) {
+			last = cmd(bot, "wave5_check_client_tile", coordsObj(x, y, z));
+			boolean present = TestIpcProtocol.getBoolean(last, "present", false);
+			boolean ready = present;
+			if (ready && "pwr".equals(key)) {
+				ready = TestIpcProtocol.getBoolean(last, "pwrHasCore", false);
+			} else if (ready && "apr".equals(key)) {
+				ready = TestIpcProtocol.getBoolean(last, "aprAssembled", false)
+						&& TestIpcProtocol.getInt(last, "aprChamberDataCount", 0) >= 1;
+			}
+			if (ready) {
+				return;
+			}
+			if ("pwr".equals(key) || "apr".equals(key)) {
+				syncMachineToPlayer(key, BOT1_USER);
+			}
+			waitServerTicks(2);
+			waitClientTicks(bot, 3);
+		}
+		fail("Client '" + bot + "' did not receive ready TileEntity for '" + key
+				+ "' at (" + x + "," + y + "," + z + "); lastState=" + last);
+	}
+
+	private static void waitForClientHeldItem(String bot, int expectedSlot, String expectedNameSub) {
+		JsonObject last = null;
+		for (int attempt = 0; attempt < 8; attempt++) {
+			last = cmd(bot, "wave5_check_client_tile", new JsonObject());
+			int curSlot = TestIpcProtocol.getInt(last, "currentSlot", -1);
+			String heldName = TestIpcProtocol.getString(last, "heldItemName", "");
+			if (curSlot == expectedSlot && heldName.contains(expectedNameSub)) {
+				return;
+			}
+			selectHotbarSlot(bot, expectedSlot);
+			waitServerTicks(2);
+			waitClientTicks(bot, 3);
+		}
+		fail("Client '" + bot + "' did not sync held item matching '" + expectedNameSub
+				+ "' in slot " + expectedSlot + "; lastState=" + last);
+	}
+
+	private static JsonObject wave6SeismicArgs(double value) {
+		JsonObject args = cmdArg("action", "wave6_set_seismic");
+		args.addProperty("value", value);
+		return args;
+	}
+
+	private static void assertNoRedirectConflictsInLog(File logFile) throws IOException {
+		assertTrue("Expected log file to exist: " + logFile.getAbsolutePath(), logFile.isFile());
+		List<String> conflicts = new ArrayList<String>();
+		BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(logFile), StandardCharsets.UTF_8));
+		try {
+			String line;
+			int lineNo = 0;
+			while ((line = reader.readLine()) != null) {
+				lineNo++;
+				if (line.contains("@Redirect conflict")) {
+					conflicts.add(logFile.getName() + ":" + lineNo + ": " + line);
+				}
+			}
+		} finally {
+			reader.close();
+		}
+		if (!conflicts.isEmpty()) {
+			StringBuilder sb = new StringBuilder();
+			sb.append("Found ").append(conflicts.size()).append(" '@Redirect conflict' lines in ")
+					.append(logFile.getName()).append(":\n");
+			int limit = Math.min(10, conflicts.size());
+			for (int i = 0; i < limit; i++) {
+				sb.append("  ").append(conflicts.get(i)).append('\n');
+			}
+			fail(sb.toString());
+		}
 	}
 
 	private static void verifyOpenAndCloseGui(String bot, String username, JsonObject coords, String key, String expectedGuiClass) {

@@ -13,6 +13,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent.ClientTickEvent;
 import cpw.mods.fml.common.gameevent.TickEvent.Phase;
 import cpw.mods.fml.common.gameevent.TickEvent.RenderTickEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -21,6 +23,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 /** Client side of FxPacket: queues effects off the network thread, then spawns and renders them on the client thread. */
+@SideOnly(Side.CLIENT)
 public final class CursedFxClient {
 
 	private static final int MAX_SPARKS = 250;
@@ -34,6 +37,11 @@ public final class CursedFxClient {
 		MinecraftForge.EVENT_BUS.register(HANDLER);
 		FMLCommonHandler.instance().bus().register(HANDLER);
 		FMLCommonHandler.instance().bus().register(new GlitchJitter());
+	}
+
+	/** Clears active Shakecam instances (e.g. on server stop / world exit). */
+	public static void clearShakecam() {
+		Shakecam.clear();
 	}
 
 	/** Called from the network thread. */

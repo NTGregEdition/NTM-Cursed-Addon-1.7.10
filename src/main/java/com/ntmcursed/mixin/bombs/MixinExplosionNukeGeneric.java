@@ -22,7 +22,6 @@ import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -37,26 +36,12 @@ public class MixinExplosionNukeGeneric {
 
 	@Inject(
 			method = "solinium",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getMaterial()Lnet/minecraft/block/material/Material;", shift = At.Shift.AFTER, remap = false),
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getMaterial()Lnet/minecraft/block/material/Material;", shift = At.Shift.AFTER, remap = true),
 			cancellable = true,
-			require = 0
+			remap = false,
+			require = 1
 	)
-	private static void leafia$onSoliniumDev(World world, int x, int y, int z, CallbackInfo ci) {
-		leafia$handleSolinium(world, x, y, z, ci);
-	}
-
-	@Inject(
-			method = "solinium",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;func_149688_o()Lnet/minecraft/block/material/Material;", shift = At.Shift.AFTER, remap = false),
-			cancellable = true,
-			require = 0
-	)
-	private static void leafia$onSoliniumSrg(World world, int x, int y, int z, CallbackInfo ci) {
-		leafia$handleSolinium(world, x, y, z, ci);
-	}
-
-	@Unique
-	private static void leafia$handleSolinium(World world, int x, int y, int z, CallbackInfo ci) {
+	private static void leafia$onSolinium(World world, int x, int y, int z, CallbackInfo ci) {
 		Block b = world.getBlock(x, y, z);
 		if (b == LegacyBlocks.waste_dirt || b == LegacyBlocks.scorched_earth) {
 			if (random.nextInt(5) < 2) {

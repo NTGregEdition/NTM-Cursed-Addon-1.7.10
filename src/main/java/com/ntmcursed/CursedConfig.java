@@ -1,6 +1,8 @@
 package com.ntmcursed;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 
 import net.minecraftforge.common.config.Configuration;
 
@@ -56,9 +58,12 @@ public final class CursedConfig {
 	/** Enables experimental structural integrity collapse. */
 	public static boolean structuralIntegrity = false;
 
+	private static File lastConfigDir = null;
+
 	private CursedConfig() { }
 
 	public static void load(File file) {
+		lastConfigDir = file != null ? file.getParentFile() : null;
 		Configuration config = new Configuration(file);
 		try {
 			config.load();
@@ -88,6 +93,97 @@ public final class CursedConfig {
 			enableAcidRainRender = config.getBoolean("enableAcidRainRender", "client", true, "Enable custom acid rain rendering");
 		} finally {
 			if(config.hasChanged()) config.save();
+		}
+	}
+
+	/**
+	 * Upstream 1.12.2 CE config override parity stub.
+	 * <p>
+	 * None of the three upstream 1.12.2 HBM-CE override fields exist in HBM-NTM 1.7.10 ({@code 1.0.27_X5863}):
+	 * <ul>
+	 *   <li>{@code GeneralConfig.enableBlockReplcement}: 1.12.2-CE-only auto block replacement feature.</li>
+	 *   <li>{@code BombConfig.safeCommit}: 1.12.2-CE-only threaded explosion commit toggle.</li>
+	 *   <li>{@code MachineConfig.holdDoorRedstone}: 1.12.2-CE-only toggle; HBM 1.7.10 {@code TileEntityDoorGeneric}
+	 *       already holds doors open while redstone-powered natively.</li>
+	 * </ul>
+	 */
+	public static final class ConfigOverrides {
+		public static boolean blockReplacement = true;
+		public static boolean safeCommit = true;
+		public static boolean holdDoorRedstone = true;
+
+		private ConfigOverrides() { }
+
+		public static void applyGeneralConfig() {
+			// No-op on HBM-NTM 1.7.10: all three target fields are 1.12.2-CE-specific.
+		}
+	}
+
+	/**
+	 * Per-rod fuel life / emission / reactivity override loader mirroring upstream {@code AddonConfig.FuelLives}.
+	 * Kept in a nested class so early mixins loading {@link CursedConfig} never trigger {@code LeafiaRodItem} classloading.
+	 */
+	public static final class FuelLives {
+		public static final Map<String, RodInfo> map = new HashMap<String, RodInfo>();
+
+		private FuelLives() { }
+
+		public static void loadFromConfig() {
+			loadFromConfig(lastConfigDir);
+		}
+
+		public static void loadFromConfig(File configDir) {
+			if (configDir == null) {
+				return;
+			}
+			Configuration config = new Configuration(new File(configDir, "ntmcursed_generic_fuels.cfg"));
+			try {
+				config.load();
+				boolean applyOverrides = config.getBoolean(
+					"enableFuelOverrides",
+					"general",
+					false,
+					"IMPORTANT: The configs will not apply by default! Set to true to apply rod life/emission/reactivity overrides."
+				);
+				for (Map.Entry<String, com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodItem> entry
+						: com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodItem.fromResourceMap.entrySet()) {
+					String key = entry.getKey();
+					String s = key.startsWith("leafia_rod_") ? key.substring("leafia_rod_".length()) : key;
+					com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodItem item = entry.getValue();
+					if (item == null || !(item.life > 0.0D)) {
+						continue;
+					}
+					double life = config.get(s, "life", item.life).getDouble(item.life);
+					double emission = config.get(s, "emission", item.emission).getDouble(item.emission);
+					double reactivity = config.get(s, "reactivity", item.reactivity).getDouble(item.reactivity);
+					map.put(s, new RodInfo(life, emission, reactivity));
+					if (applyOverrides) {
+						item.life = life;
+						item.emission = emission;
+						item.reactivity = reactivity;
+					}
+				}
+			} finally {
+				if (config.hasChanged()) {
+					config.save();
+				}
+			}
+		}
+
+		public static final class RodInfo {
+			public final double life;
+			public final double emission;
+			public final double reactivity;
+
+			public RodInfo(double life) {
+				this(life, 1.0D, 1.0D);
+			}
+
+			public RodInfo(double life, double emission, double reactivity) {
+				this.life = life;
+				this.emission = emission;
+				this.reactivity = reactivity;
+			}
 		}
 	}
 }

@@ -8,18 +8,22 @@ import com.hbm.extprop.HbmLivingProps;
 import com.hbm.handler.ImpactWorldHandler;
 import com.hbm.items.ModItems;
 import com.hbm.main.ResourceManager;
+import com.hbm.util.fauxpointtwelve.BlockPos;
 import com.hbm.util.i18n.I18nUtil;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.CursedConfig;
+import com.ntmcursed.client.fx.CursedFxClient;
 import com.ntmcursed.controlpanel.BlockControlPanel;
 import com.ntmcursed.controlpanel.IControllable;
 import com.ntmcursed.controlpanel.TileEntityControlPanel;
+import com.ntmcursed.database.ImpactSeismic;
 import com.ntmcursed.dev.LeafiaUtil;
 import com.ntmcursed.dev.container_utility.LeafiaPacket;
 import com.ntmcursed.dev.container_utility.LeafiaPacketReceiver;
 import com.ntmcursed.dev.machine.MachineTooltip;
 import com.ntmcursed.dev.render.LeafiaBrush;
 import com.ntmcursed.dev.render.LeafiaBrush.BrushMode;
+import com.ntmcursed.misc.StructuralIntegrityHandler;
 import com.ntmcursed.net.CursedSoundNames;
 import com.ntmcursed.passive.AddonRainRender;
 import com.ntmcursed.passive.EntityAttachedSounds;
@@ -82,11 +86,13 @@ import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.EnumHelper;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent.Load;
 import net.minecraftforge.event.world.WorldEvent.Unload;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GLContext;
 
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
@@ -129,10 +135,23 @@ public class LeafiaClientListener {
 		public static int dustDisplayTicks = 0;
 		static final Random rand = new Random();
 		public static float fovM = 1.0F;
-		public static Supplier<Float> seismicSupplier = null;
+		public static Supplier<Float> seismicSupplier = new Supplier<Float>() {
+			@Override
+			public Float get() {
+				return Float.valueOf(ImpactSeismic.seismic);
+			}
+		};
 
 		private static final ResourceLocation DUST = new ResourceLocation(CursedAddon.MODID, "textures/dust.png");
 		private static final ResourceLocation DUST2 = new ResourceLocation(CursedAddon.MODID, "textures/dust2.png");
+
+		public static float getShakeX() {
+			return shakeX;
+		}
+
+		public static float getShakeY() {
+			return shakeY;
+		}
 
 		public static void localTick() {
 			EntityPlayer player = Minecraft.getMinecraft().thePlayer;
@@ -145,7 +164,8 @@ public class LeafiaClientListener {
 			} else {
 				dustDisplayTicks = MathHelper.clamp_int(dustDisplayTicks - 1, 0, 30);
 			}
-			float seismic = seismicSupplier != null ? seismicSupplier.get() : LeafiaServerListener.Tom.getSeismic(player.worldObj);
+			Float supplied = seismicSupplier != null ? seismicSupplier.get() : null;
+			float seismic = supplied != null ? supplied.floatValue() : ImpactSeismic.seismic;
 			if (seismic > 0.0F && player.onGround) {
 				float mul = 1.0F;
 				fovM = 1.0F - (rand.nextInt(2) * 0.02F) * mul;
@@ -347,7 +367,8 @@ public class LeafiaClientListener {
 				}
 			}
 
-			digammaDose = (float) Math.pow(HbmLivingProps.getDigamma(player) / 10.0F, 0.666D);
+			float rawDigamma = Math.max(0.0F, HbmLivingProps.getDigamma(player));
+			digammaDose = (float) Math.pow(rawDigamma / 10.0F, 0.666D);
 			int needle = 0;
 			while (needle < texts.size()) {
 				DigammaText text = texts.get(needle);
@@ -464,10 +485,29 @@ public class LeafiaClientListener {
 
 		public static void iQuit(FMLServerStoppedEvent evt) {
 			Digamma.texts.clear();
+			Digamma.digammaDose = 0.0F;
+			Digamma.vgTicks = 0;
+			Digamma.ambienceVolume = 0.0D;
+			if (Digamma.ambience != null) {
+				Digamma.ambience.stop();
+				Digamma.ambience = null;
+			}
 			Tom.dustDisplayTicks = 0;
 			Tom.fovM = 1.0F;
+			Tom.shakeX = 0.0F;
+			Tom.shakeY = 0.0F;
+			ImpactSeismic.seismic = 0.0F;
 			dfcFlashTicks = 0;
 			staticTicks = 0;
+			CursedFxClient.clearShakecam();
+		}
+
+		private static boolean hasGlContext() {
+			try {
+				return GLContext.getCapabilities() != null;
+			} catch (Throwable ignored) {
+				return false;
+			}
 		}
 
 		private Map<BiomeGenBase, Float> getBiomeRatios(Entity entity) {
@@ -506,7 +546,7 @@ public class LeafiaClientListener {
 			cameraArmed = false;
 			boolean hasTom = Tom.shakeX != 0.0F || Tom.shakeY != 0.0F;
 			boolean hasDigamma = Digamma.digammaDose > 0.25F;
-			if (!hasTom && !hasDigamma) return;
+			if ((!hasTom && !hasDigamma) || !hasGlContext()) return;
 
 			CAM_MATRIX.clear();
 			GL11.glMatrixMode(GL11.GL_MODELVIEW);
@@ -519,7 +559,7 @@ public class LeafiaClientListener {
 
 		@SubscribeEvent
 		public void overrideFog(EntityViewRenderEvent.RenderFogEvent event) {
-			if (event.entity == null) return;
+			if (event.entity == null || !hasGlContext()) return;
 			float density = getGlFogFloat(GL11.GL_FOG_DENSITY);
 			float start = getGlFogFloat(GL11.GL_FOG_START);
 			float end = getGlFogFloat(GL11.GL_FOG_END);
@@ -589,6 +629,14 @@ public class LeafiaClientListener {
 				Block block = Block.getBlockFromItem(item);
 				for (BiConsumer<ItemTooltipEvent, Block> hook : TOOLTIP_HOOKS) {
 					hook.accept(event, block);
+				}
+				if (block != null && StructuralIntegrityHandler.AUTOMATIC) {
+					int meta = item.getMetadata(event.itemStack.getItemDamage());
+					int mass = StructuralIntegrityHandler.getMass(block, meta, null, 0, 0, 0);
+					int glue = StructuralIntegrityHandler.getGlue(block, meta, null, 0, 0, 0);
+					list.add(EnumChatFormatting.RED + "Structural Integrity:");
+					list.add(EnumChatFormatting.DARK_RED + " - Mass: " + (mass != -1 ? String.valueOf(mass) : "?"));
+					list.add(EnumChatFormatting.DARK_RED + " - Glue: " + (glue != -1 ? String.valueOf(glue) : "?"));
 				}
 				if (block instanceof ITileEntityProvider) {
 					if (!ccpSupported.containsKey(block)) {
@@ -668,6 +716,64 @@ public class LeafiaClientListener {
 				hook.accept(evt.partialTicks);
 			}
 			AddonRainRender.INSTANCE.render(evt.partialTicks);
+			if ((StructuralIntegrityHandler.AUTOMATIC || ImpactSeismic.seismic > 0.0F) && hasGlContext()) {
+				Minecraft mc = Minecraft.getMinecraft();
+				EntityPlayer player = mc.thePlayer;
+				World world = mc.theWorld;
+				EntityLivingBase viewEntity = mc.renderViewEntity;
+				if (player != null && world != null && viewEntity != null) {
+					ItemStack held = player.getHeldItem();
+					if (held != null && held.getItem() instanceof ItemBlock) {
+						Block block = Block.getBlockFromItem(held.getItem());
+						MovingObjectPosition mop = mc.objectMouseOver;
+						if (block != null && mop != null && mop.typeOfHit == MovingObjectType.BLOCK) {
+							ForgeDirection side = ForgeDirection.getOrientation(mop.sideHit);
+							BlockPos pos = new BlockPos(mop.blockX + side.offsetX, mop.blockY + side.offsetY, mop.blockZ + side.offsetZ);
+							StructuralIntegrityHandler.SimulationData data = StructuralIntegrityHandler.handleBlockSimulate(world, pos, block);
+							if (data != null) {
+								double vx = viewEntity.lastTickPosX + (viewEntity.posX - viewEntity.lastTickPosX) * (double) evt.partialTicks;
+								double vy = viewEntity.lastTickPosY + (viewEntity.posY - viewEntity.lastTickPosY) * (double) evt.partialTicks;
+								double vz = viewEntity.lastTickPosZ + (viewEntity.posZ - viewEntity.lastTickPosZ) * (double) evt.partialTicks;
+								GL11.glPushMatrix();
+								GL11.glTranslated(pos.getX() + 0.5D - vx, pos.getY() + 0.5D - vy, pos.getZ() + 0.5D - vz);
+								GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT);
+								GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+								GL11.glEnable(GL11.GL_ALPHA_TEST);
+								GL11.glAlphaFunc(GL11.GL_GREATER, 0.0F);
+								GL11.glDisable(GL11.GL_LIGHTING);
+								GL11.glEnable(GL11.GL_BLEND);
+								GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+								GL11.glDisable(GL11.GL_TEXTURE_2D);
+								double offset = Math.floorMod(System.currentTimeMillis(), 1000L) / 1000.0D;
+								double r = 1.0D - data.maxRatio;
+								if (data.maxRatio < 1.0D) {
+									GL11.glPushMatrix();
+									GL11.glScaled(0.75D, 0.75D, 0.75D);
+									renderBox(r, 0.75F);
+									GL11.glPopMatrix();
+									double pulsate = offset / 0.75D;
+									if (pulsate <= 1.0D) {
+										GL11.glPushMatrix();
+										double s = 0.75D + pulsate * 0.15D;
+										GL11.glScaled(s, s, s);
+										renderBox(r, (float) Math.pow(0.5D - pulsate / 2.0D, 1.5D));
+										GL11.glPopMatrix();
+									}
+								} else {
+									GL11.glPushMatrix();
+									double psin = Math.max(Math.sin(offset * Math.PI / 0.75D), 0.0D);
+									double s = 0.75D + 0.1D * psin;
+									GL11.glScaled(s, s, s);
+									renderBox(r, 0.75F);
+									GL11.glPopMatrix();
+								}
+								GL11.glPopAttrib();
+								GL11.glPopMatrix();
+							}
+						}
+					}
+				}
+			}
 			TopRender.main(evt);
 		}
 
@@ -742,7 +848,7 @@ public class LeafiaClientListener {
 			if (true328) offsetX += width;
 
 			boolean schz = CursedConfig.schizoMode;
-			boolean grav = structuralIntegrityActive != null ? structuralIntegrityActive.getAsBoolean() : CursedConfig.structuralIntegrity;
+			boolean grav = structuralIntegrityActive != null ? structuralIntegrityActive.getAsBoolean() : StructuralIntegrityHandler.AUTOMATIC;
 			boolean is128 = true328 && schz && grav;
 			boolean ctcl = GeneralConfig.enableCataclysm;
 			boolean isNeg72 = is128 && ctcl;
@@ -1035,6 +1141,10 @@ public class LeafiaClientListener {
 		@SubscribeEvent
 		public void worldUnload(Unload evt) {
 			if (evt.world != null && evt.world.isRemote) {
+				ImpactSeismic.seismic = 0.0F;
+				Tom.shakeX = 0.0F;
+				Tom.shakeY = 0.0F;
+				Tom.fovM = 1.0F;
 				for (Consumer<World> hook : WORLD_UNLOAD_HOOKS) {
 					hook.accept(evt.world);
 				}

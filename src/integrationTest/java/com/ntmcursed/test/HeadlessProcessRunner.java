@@ -214,6 +214,8 @@ public final class HeadlessProcessRunner implements Closeable {
 		cmd.add("-Xms128m");
 		cmd.add("-Xmx768m");
 		cmd.add("-Djava.awt.headless=true");
+		cmd.add("-Dapple.awt.UIElement=true");
+		cmd.add("-Dapple.awt.BackgroundOnly=true");
 		cmd.add("-Dntmcursed.selftest.role=server");
 		cmd.add("-Dntmcursed.selftest.participant=server");
 		cmd.add("-Dntmcursed.selftest.ipcPort=" + broker.getPort());
@@ -273,6 +275,7 @@ public final class HeadlessProcessRunner implements Closeable {
 		cmd.add("-Xms128m");
 		cmd.add("-Xmx1024m");
 		cmd.add("-Dapple.awt.UIElement=true");
+		cmd.add("-Dapple.awt.BackgroundOnly=true");
 		cmd.add("-Dorg.lwjgl.opengl.Display.allowSoftwareOpenGL=true");
 		cmd.add("-Dntmcursed.selftest.role=" + role);
 		cmd.add("-Dntmcursed.selftest.participant=" + participant);

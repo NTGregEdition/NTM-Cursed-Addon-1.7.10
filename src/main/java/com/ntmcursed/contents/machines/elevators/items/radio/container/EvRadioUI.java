@@ -33,7 +33,9 @@ public class EvRadioUI extends GuiScreenLeafia {
 		xSize = 256;
 		ySize = 184;
 		instance = this;
-		CursedNet.wrapper.sendToServer(EvRadioServerPacket.requestSync());
+		if (CursedNet.wrapper != null) {
+			CursedNet.wrapper.sendToServer(EvRadioServerPacket.requestSync());
+		}
 	}
 
 	public EvRadioUI(int upOrdinal, int downOrdinal, int idleOrdinal) {
@@ -44,11 +46,26 @@ public class EvRadioUI extends GuiScreenLeafia {
 		this.downOrdinal = downOrdinal;
 		this.idleOrdinal = idleOrdinal;
 		this.loading = false;
+		sendSaveToServer();
+	}
+
+	public void applyServerSync(int upOrdinal, int downOrdinal, int idleOrdinal) {
+		this.upOrdinal = upOrdinal;
+		this.downOrdinal = downOrdinal;
+		this.idleOrdinal = idleOrdinal;
+		this.loading = false;
+	}
+
+	public void sendSaveToServer() {
+		if (!loading && CursedNet.wrapper != null) {
+			CursedNet.wrapper.sendToServer(EvRadioServerPacket.save(upOrdinal, downOrdinal, idleOrdinal));
+		}
 	}
 
 	@Override
 	public void initGui() {
 		super.initGui();
+		instance = this;
 		changeUp = new FiaUIRect(this, 208, 19, 39, 12);
 		changeDown = new FiaUIRect(this, 208, 73, 39, 12);
 		changeIdle = new FiaUIRect(this, 208, 127, 39, 12);
@@ -72,21 +89,12 @@ public class EvRadioUI extends GuiScreenLeafia {
 	}
 
 	@Override
-	public void drawScreen(int mouseX, int mouseY, float f) {
-		this.drawGuiScreenBackgroundLayer(f, mouseX, mouseY);
-		super.drawScreen(mouseX, mouseY, f);
-		LeafiaGls.color(1, 1, 1);
-		LeafiaGls.pushMatrix();
-		LeafiaGls.translate(guiLeft, guiTop, 0);
-		this.drawGuiScreenForegroundLayer(mouseX, mouseY);
-		LeafiaGls.popMatrix();
-	}
-
-	@Override
 	public void onGuiClosed() {
-		instance = null;
+		if (instance == this) {
+			instance = null;
+		}
 		if (screenSwitching) return;
-		CursedNet.wrapper.sendToServer(EvRadioServerPacket.save(upOrdinal, downOrdinal, idleOrdinal));
+		sendSaveToServer();
 		super.onGuiClosed();
 	}
 
@@ -99,6 +107,7 @@ public class EvRadioUI extends GuiScreenLeafia {
 
 	@Override
 	protected void drawGuiScreenForegroundLayer(int i, int j) {
+		LeafiaGls.color(1, 1, 1);
 		String name = I18n.format(Wave3ElevatorRegistrar.ev_radio.getUnlocalizedName() + ".name");
 		this.fontRendererObj.drawString(name, this.xSize / 2 - this.fontRendererObj.getStringWidth(name) / 2, 5, 4210752);
 		drawMusicInfo(31, upOrdinal);

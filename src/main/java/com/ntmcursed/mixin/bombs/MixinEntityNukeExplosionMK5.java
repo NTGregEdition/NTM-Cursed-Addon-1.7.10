@@ -85,24 +85,11 @@ public abstract class MixinEntityNukeExplosionMK5 extends EntityExplosionChunklo
 
 	@Redirect(
 			method = {"onUpdate", "func_70071_h_"},
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;spawnEntityInWorld(Lnet/minecraft/entity/Entity;)Z", remap = false),
-			require = 0
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;spawnEntityInWorld(Lnet/minecraft/entity/Entity;)Z", remap = true),
+			remap = false,
+			require = 1
 	)
-	private boolean leafia$onSpawnFalloutDev(World world, Entity entity) {
-		return leafia$handleSpawnFallout(world, entity);
-	}
-
-	@Redirect(
-			method = {"onUpdate", "func_70071_h_"},
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;func_72838_d(Lnet/minecraft/entity/Entity;)Z", remap = false),
-			require = 0
-	)
-	private boolean leafia$onSpawnFalloutSrg(World world, Entity entity) {
-		return leafia$handleSpawnFallout(world, entity);
-	}
-
-	@Unique
-	private boolean leafia$handleSpawnFallout(World world, Entity entity) {
+	private boolean leafia$onSpawnFallout(World world, Entity entity) {
 		if (entity instanceof EntityFalloutRain) {
 			EntityFalloutRain rain = (EntityFalloutRain) entity;
 			this.leafia$falloutRain = rain;

@@ -1,6 +1,7 @@
 package com.ntmcursed;
 
 import com.hbm.util.fauxpointtwelve.BlockPos;
+import com.ntmcursed.commands.Wave4CommandsHelper;
 import com.ntmcursed.dev.LeafiaDebug;
 import com.ntmcursed.dev.container_utility.LeafiaPacket;
 import com.ntmcursed.llib.technical.LeafiaEase;
@@ -21,6 +22,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -140,7 +142,10 @@ public class CommandLeaf extends CommandBase {
 				List<EntityPlayerMP> players = resolvePlayers(sender, args[0]);
 				args = shiftArgs(args, 1);
 				BlockPos pos = null;
-				if (args.length >= 3 && (args[0].matches("-?\\d+(\\.\\d+)?") || args[0].startsWith("~"))) {
+				if (args.length > 0 && isCoordinateToken(args[0])) {
+					if (args.length < 3) {
+						throw new WrongUsageException("/hbmleaf shake <player> [<x> <y> <z>] [params...]");
+					}
 					ChunkCoordinates coords = sender.getPlayerCoordinates();
 					int x = (int) Math.floor(func_110666_a(sender, coords.posX, args[0]));
 					int y = (int) Math.floor(func_110666_a(sender, coords.posY, args[1]));
@@ -165,11 +170,14 @@ public class CommandLeaf extends CommandBase {
 					}
 					return list;
 				}
+				if ("?".equals(args[0])) {
+					return Collections.emptyList();
+				}
 				args = shiftArgs(args, 1);
 				boolean showCoords = false;
 				boolean showParams = true;
 				if (args.length - 1 > 0) {
-					if ((args[0].matches("-?\\d+(\\.\\d+)?") || args[0].startsWith("~")) && args.length <= 3) {
+					if (isCoordinateToken(args[0]) && args.length <= 3) {
 						showCoords = true;
 						showParams = false;
 					}
@@ -178,10 +186,12 @@ public class CommandLeaf extends CommandBase {
 				}
 				if (showCoords) {
 					ChunkCoordinates coords = sender.getPlayerCoordinates();
-					switch (args.length - 1) {
-						case 0: list.add(String.valueOf(coords.posX)); break;
-						case 1: list.add(String.valueOf(coords.posY)); break;
-						case 2: list.add(String.valueOf(coords.posZ)); break;
+					if (coords != null) {
+						switch (args.length - 1) {
+							case 0: list.add(String.valueOf(coords.posX)); break;
+							case 1: list.add(String.valueOf(coords.posY)); break;
+							case 2: list.add(String.valueOf(coords.posZ)); break;
+						}
 					}
 				}
 				if (showParams) {
@@ -235,10 +245,13 @@ public class CommandLeaf extends CommandBase {
 				} catch (NoSuchFieldException e) {
 					throw new WrongUsageException("Field " + args[0] + " doesn't exist for class " + cl.getSimpleName());
 				}
+				if (!Modifier.isStatic(field.getModifiers())) {
+					throw new WrongUsageException("Field " + field.getName() + " is not static");
+				}
 				args = shiftArgs(args, 1);
 				try {
 					if (args.length < 1) {
-						sender.addChatMessage(new ChatComponentText(cl.getSimpleName() + "." + field.getName() + " = " + field.get(null)));
+						notifyListener(sender, cl.getSimpleName() + "." + field.getName() + " = " + field.get(null));
 					} else {
 						Object arg = args[0];
 						if (field.getType() == Byte.class || field.getType() == byte.class) arg = Byte.parseByte(args[0]);
@@ -249,25 +262,50 @@ public class CommandLeaf extends CommandBase {
 						else if (field.getType() == Double.class || field.getType() == double.class) arg = Double.parseDouble(args[0]);
 						else if (field.getType() == Boolean.class || field.getType() == boolean.class) arg = Boolean.parseBoolean(args[0]);
 						field.set(null, arg);
-						sender.addChatMessage(new ChatComponentText(cl.getSimpleName() + "." + field.getName() + " set to " + arg));
+						notifyListener(sender, cl.getSimpleName() + "." + field.getName() + " set to " + arg);
 					}
 				} catch (IllegalAccessException ignored) {
 					throw new WrongUsageException("Field " + field.getName() + " couldn't be accessed");
 				} catch (Exception e) {
-					throw new WrongUsageException(e.getMessage());
+					throw new WrongUsageException(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
 				}
 			}
 
 			@Override
 			public List<String> tabComplete(ICommandSender sender, String[] args) {
-				if (!LeafiaDebug.isDevEnv || args.length > 1) return Collections.emptyList();
+				if (!LeafiaDebug.isDevEnv) return Collections.emptyList();
 				List<String> list = new ArrayList<>();
-				for (DebugTargetClass cl : DebugTargetClass.list) {
-					list.add(cl.target.getSimpleName());
+				if (args.length <= 1) {
+					for (DebugTargetClass cl : DebugTargetClass.list) {
+						list.add(cl.target.getSimpleName());
+					}
+					return list;
+				}
+				if (args.length == 2) {
+					for (DebugTargetClass cl : DebugTargetClass.list) {
+						if (cl.target.getSimpleName().equalsIgnoreCase(args[0])) {
+							for (Field f : cl.target.getDeclaredFields()) {
+								if (Modifier.isStatic(f.getModifiers()) && Modifier.isPublic(f.getModifiers())) {
+									list.add(f.getName());
+								}
+							}
+							break;
+						}
+					}
 				}
 				return list;
 			}
 		});
+	}
+
+	private static boolean isCoordinateToken(String token) {
+		return token != null && (token.matches("-?\\d+(\\.\\d+)?") || token.startsWith("~"));
+	}
+
+	private static void ensureSubcommandsRegistered() {
+		if (!SUBCOMMANDS.containsKey("torex")) {
+			Wave4CommandsHelper.register();
+		}
 	}
 
 	private static CommandLeaf instance;
@@ -333,6 +371,7 @@ public class CommandLeaf extends CommandBase {
 	@Override
 	@SuppressWarnings("rawtypes")
 	public List addTabCompletionOptions(ICommandSender sender, String[] args) {
+		ensureSubcommandsRegistered();
 		if (args.length == 0) {
 			return Collections.emptyList();
 		}
@@ -371,6 +410,7 @@ public class CommandLeaf extends CommandBase {
 
 	@Override
 	public void processCommand(ICommandSender sender, String[] args) {
+		ensureSubcommandsRegistered();
 		if (args.length == 0) {
 			throw new WrongUsageException(getCommandUsage(sender));
 		}

@@ -12,20 +12,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public class MixinImpactWorldHandler {
 	@Redirect(
 			method = "impactEffects",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/chunk/Chunk;getChunkCoordIntPair()Lnet/minecraft/world/ChunkCoordIntPair;", remap = false),
-			require = 0
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/chunk/Chunk;getChunkCoordIntPair()Lnet/minecraft/world/ChunkCoordIntPair;", remap = true),
+			remap = false,
+			require = 1
 	)
-	private static ChunkCoordIntPair leafia$onImpactChunkDev(Chunk chunk) {
-		ImpactHooks.onChunkImpactEffects(chunk);
-		return chunk.getChunkCoordIntPair();
-	}
-
-	@Redirect(
-			method = "impactEffects",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/chunk/Chunk;func_76632_l()Lnet/minecraft/world/ChunkCoordIntPair;", remap = false),
-			require = 0
-	)
-	private static ChunkCoordIntPair leafia$onImpactChunkSrg(Chunk chunk) {
+	private static ChunkCoordIntPair leafia$onImpactChunk(Chunk chunk) {
 		ImpactHooks.onChunkImpactEffects(chunk);
 		return chunk.getChunkCoordIntPair();
 	}

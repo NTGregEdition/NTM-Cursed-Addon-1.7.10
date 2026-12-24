@@ -9,6 +9,7 @@ import com.ntmcursed.contents.effects.torex.LCETorex;
 import com.ntmcursed.contents.gear.wands.ItemWandV;
 import com.ntmcursed.dev.LeafiaDebug;
 import com.ntmcursed.dev.LeafiaDebug.Tracker;
+import com.ntmcursed.init.Wave4GearRegistrar;
 import com.ntmcursed.llib.group.LeafiaSet;
 import com.ntmcursed.misc.StructuralIntegrityHandler;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -21,11 +22,16 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.event.ClickEvent;
 import net.minecraft.event.HoverEvent;
 import net.minecraft.item.Item;
+import net.minecraft.nbt.JsonToNBT;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTException;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatStyle;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -34,7 +40,7 @@ import java.util.List;
 
 /**
  * Registers Wave 4 {@code /hbmleaf} subcommands ({@code torex}, {@code visualizer}, {@code wand})
- * and debug field targets without modifying {@link CommandLeaf}.
+ * and debug field targets.
  */
 public final class Wave4CommandsHelper {
 
@@ -47,22 +53,19 @@ public final class Wave4CommandsHelper {
 	/** Optional bridge populated if Saving Wand ({@code wand_leaf}) is registered. */
 	public static WandBridge wandBridge = null;
 
-	private static boolean registered = false;
+	private static final TorexSubcommand TOREX_SUBCOMMAND = new TorexSubcommand();
+	private static final VisualizerSubcommand VISUALIZER_SUBCOMMAND = new VisualizerSubcommand();
+	private static final WandSubcommand WAND_SUBCOMMAND = new WandSubcommand();
 
 	private Wave4CommandsHelper() {
 	}
 
 	public static void register() {
-		if (registered) {
-			return;
-		}
-		registered = true;
-
 		DebugTargetClass.register(StructuralIntegrityHandler.class);
 
-		CommandLeaf.registerSubcommand("torex", new TorexSubcommand());
-		CommandLeaf.registerSubcommand("visualizer", new VisualizerSubcommand());
-		CommandLeaf.registerSubcommand("wand", new WandSubcommand());
+		CommandLeaf.registerSubcommand("torex", TOREX_SUBCOMMAND);
+		CommandLeaf.registerSubcommand("visualizer", VISUALIZER_SUBCOMMAND);
+		CommandLeaf.registerSubcommand("wand", WAND_SUBCOMMAND);
 	}
 
 	private static int parseCoord(ICommandSender sender, int baseCoord, String raw) throws CommandException {
@@ -71,15 +74,20 @@ public final class Wave4CommandsHelper {
 
 	private static final class TorexSubcommand implements Subcommand {
 		private static final String USAGE =
-			"/hbmleaf torex statFac|statFacBale|statFacEndo <x> <y> <z> <scale> [sound]";
+			"/hbmleaf torex statFac|statFacBale|statFacEndo|statFacDigamma <x> <y> <z> <scale> [sound]\n"
+			+ " OR /hbmleaf torex summon [x] [y] [z] [dataTag]";
 
 		@Override
 		public void execute(ICommandSender sender, String[] args) throws CommandException {
 			if (args.length < 1) {
 				throw new WrongUsageException(USAGE);
 			}
+			World world = sender.getEntityWorld();
+			if (world == null) {
+				throw new CommandException("Command sender has no world");
+			}
 			if (args[0].startsWith("statFac")) {
-				if (args.length < 5) {
+				if (args.length < 5 || args.length > 6) {
 					throw new WrongUsageException(USAGE);
 				}
 				ChunkCoordinates coords = sender.getPlayerCoordinates();
@@ -87,22 +95,64 @@ public final class Wave4CommandsHelper {
 				double y = parseCoord(sender, coords.posY, args[2]);
 				double z = parseCoord(sender, coords.posZ, args[3]);
 				float scale = (float) CommandBase.parseDouble(sender, args[4]);
-				String key = args[0] + args.length;
-				if ("statFac5".equals(key)) {
-					LCETorex.statFac(sender.getEntityWorld(), x, y, z, scale);
-				} else if ("statFacBale5".equals(key)) {
-					LCETorex.statFacBale(sender.getEntityWorld(), x, y, z, scale);
-				} else if ("statFacEndo5".equals(key)) {
-					LCETorex.statFacEndo(sender.getEntityWorld(), x, y, z, scale);
-				} else if ("statFac6".equals(key)) {
-					LCETorex.statFac(sender.getEntityWorld(), x, y, z, scale, CommandBase.parseBoolean(sender, args[5]));
-				} else if ("statFacBale6".equals(key)) {
-					LCETorex.statFacBale(sender.getEntityWorld(), x, y, z, scale, CommandBase.parseBoolean(sender, args[5]));
-				} else if ("statFacEndo6".equals(key)) {
-					LCETorex.statFacEndo(sender.getEntityWorld(), x, y, z, scale, CommandBase.parseBoolean(sender, args[5]));
+				boolean hasSound = args.length == 6;
+				boolean sound = hasSound ? CommandBase.parseBoolean(sender, args[5]) : true;
+				if ("statFac".equals(args[0])) {
+					LCETorex.statFac(world, x, y, z, scale, sound);
+				} else if ("statFacBale".equals(args[0])) {
+					LCETorex.statFacBale(world, x, y, z, scale, sound);
+				} else if ("statFacEndo".equals(args[0])) {
+					LCETorex.statFacEndo(world, x, y, z, scale, sound);
+				} else if ("statFacDigamma".equals(args[0])) {
+					LCETorex.statFacDigamma(world, x, y, z, scale, sound);
 				} else {
 					throw new WrongUsageException(USAGE);
 				}
+				CommandLeaf.notifyListener(sender, "commands.summon.success");
+			} else if ("summon".equals(args[0])) {
+				if (args.length == 2 || args.length == 3) {
+					throw new WrongUsageException(USAGE);
+				}
+				ChunkCoordinates coords = sender.getPlayerCoordinates();
+				double x = coords != null ? coords.posX : 0.0D;
+				double y = coords != null ? coords.posY : 0.0D;
+				double z = coords != null ? coords.posZ : 0.0D;
+				if (args.length >= 4) {
+					x = CommandBase.func_110666_a(sender, x, args[1]);
+					y = CommandBase.func_110666_a(sender, y, args[2]);
+					z = CommandBase.func_110666_a(sender, z, args[3]);
+				}
+				NBTTagCompound tag = null;
+				if (args.length >= 5) {
+					StringBuilder sb = new StringBuilder();
+					for (int i = 4; i < args.length; i++) {
+						if (i > 4) sb.append(' ');
+						sb.append(args[i]);
+					}
+					try {
+						NBTBase parsed = JsonToNBT.func_150315_a(sb.toString());
+						if (!(parsed instanceof NBTTagCompound)) {
+							throw new CommandException("commands.summon.tagError", "Not a valid tag");
+						}
+						tag = (NBTTagCompound) parsed;
+					} catch (NBTException e) {
+						throw new CommandException("commands.summon.tagError", e.getMessage());
+					}
+				}
+				LCETorex torex = new LCETorex(world);
+				torex.setPosition(x, y, z);
+				if (tag != null) {
+					if (tag.hasKey("scale")) {
+						torex.setScale(tag.getFloat("scale"));
+					}
+					if (tag.hasKey("type")) {
+						torex.setType(tag.getByte("type"));
+					}
+					if (tag.hasKey("sound")) {
+						torex.sound = tag.getBoolean("sound");
+					}
+				}
+				LCETorex.spawnTorex(world, torex);
 				CommandLeaf.notifyListener(sender, "commands.summon.success");
 			} else {
 				throw new WrongUsageException(USAGE);
@@ -116,19 +166,22 @@ public final class Wave4CommandsHelper {
 				list.add("statFac");
 				list.add("statFacBale");
 				list.add("statFacEndo");
+				list.add("statFacDigamma");
+				list.add("summon");
 				return list;
 			}
-			if ("statFac".equals(args[0]) || "statFacBale".equals(args[0]) || "statFacEndo".equals(args[0])) {
+			if ("statFac".equals(args[0]) || "statFacBale".equals(args[0])
+					|| "statFacEndo".equals(args[0]) || "statFacDigamma".equals(args[0])) {
 				ChunkCoordinates coords = sender.getPlayerCoordinates();
 				switch (args.length - 1) {
 					case 1:
-						list.add(String.valueOf(coords.posX));
+						if (coords != null) list.add(String.valueOf(coords.posX));
 						break;
 					case 2:
-						list.add(String.valueOf(coords.posY));
+						if (coords != null) list.add(String.valueOf(coords.posY));
 						break;
 					case 3:
-						list.add(String.valueOf(coords.posZ));
+						if (coords != null) list.add(String.valueOf(coords.posZ));
 						break;
 					case 4:
 						list.add("1");
@@ -140,13 +193,17 @@ public final class Wave4CommandsHelper {
 					default:
 						break;
 				}
+			} else if ("summon".equals(args[0])) {
+				if (args.length <= 4) {
+					list.add("~");
+				}
 			}
 			return list;
 		}
 	}
 
 	private static final class VisualizerSubcommand implements Subcommand {
-		private static final String USAGE = "/hbmleaf visualizer select|remove|rename|side|teleport|display|exclude [...]";
+		private static final String USAGE = "/hbmleaf visualizer select|remove|rename|side|teleport|display|stepper|trailer|exclude [...]";
 
 		@Override
 		public void execute(ICommandSender sender, String[] args) throws CommandException {
@@ -310,7 +367,7 @@ public final class Wave4CommandsHelper {
 			} else if ("stepper".equals(sub)) {
 				args = CommandLeaf.shiftArgs(args, 1);
 				if (args.length < 1) {
-					return;
+					throw new WrongUsageException("/hbmleaf visualizer stepper previous|next|delay|reset");
 				}
 				if ("previous".equals(args[0])) {
 					Tracker.stepperIndex = Math.max(Tracker.stepperIndex - 1, 0);
@@ -321,28 +378,32 @@ public final class Wave4CommandsHelper {
 				} else if ("delay".equals(args[0])) {
 					args = CommandLeaf.shiftArgs(args, 1);
 					if (args.length < 1) {
-						return;
+						throw new WrongUsageException("/hbmleaf visualizer stepper delay <ticks>");
 					}
-					Tracker.stepDelay = CommandBase.parseInt(sender, args[0]);
+					Tracker.stepDelay = CommandBase.parseIntWithMin(sender, args[0], 0);
 					CommandLeaf.notifyListener(sender, "Visualizer will now advance step every " + Tracker.stepDelay + " ticks");
 				} else if ("reset".equals(args[0])) {
 					Tracker.resetStepper();
 					Tracker.stepDelay = 65;
+				} else {
+					throw new WrongUsageException("/hbmleaf visualizer stepper previous|next|delay|reset");
 				}
 			} else if ("trailer".equals(sub)) {
 				args = CommandLeaf.shiftArgs(args, 1);
 				if (args.length < 1) {
-					return;
+					throw new WrongUsageException("/hbmleaf visualizer trailer clear|togglevis");
 				}
 				if ("clear".equals(args[0])) {
 					Tracker.trailerEnabledCurrent = false;
 				} else if ("togglevis".equals(args[0])) {
 					Tracker.trailerOpaqueTrails = !Tracker.trailerOpaqueTrails;
+				} else {
+					throw new WrongUsageException("/hbmleaf visualizer trailer clear|togglevis");
 				}
 			} else if ("exclude".equals(sub)) {
 				args = CommandLeaf.shiftArgs(args, 1);
 				if (args.length < 1) {
-					throw new WrongUsageException("/hbmleaf visualizer exclude add|remove|clear");
+					throw new WrongUsageException("/hbmleaf visualizer exclude add|remove|toggle|clear");
 				}
 				if (!Tracker.getSubjects().containsKey(Tracker.selected)) {
 					throw new CommandException("Select watch by shift+right clicking a block with Debug Wand first!");
@@ -376,7 +437,7 @@ public final class Wave4CommandsHelper {
 				} else if ("toggle".equals(args[0])) {
 					args = CommandLeaf.shiftArgs(args, 1);
 					if (args.length < 1) {
-						return;
+						throw new WrongUsageException("/hbmleaf visualizer exclude toggle <profile>");
 					}
 					LeafiaSet<String> blacklist = Tracker.getBlacklistedProfiles(Tracker.selected);
 					if (!blacklist.contains(args[0])) {
@@ -387,6 +448,8 @@ public final class Wave4CommandsHelper {
 				} else if ("clear".equals(args[0])) {
 					Tracker.getBlacklistedProfiles(Tracker.selected).clear();
 					CommandLeaf.notifyListener(sender, "Blacklist cleared");
+				} else {
+					throw new WrongUsageException("/hbmleaf visualizer exclude add|remove|toggle|clear");
 				}
 				if (profiles != null) {
 					for (String profile : profiles) {
@@ -414,6 +477,8 @@ public final class Wave4CommandsHelper {
 				list.add("side");
 				list.add("teleport");
 				list.add("display");
+				list.add("stepper");
+				list.add("trailer");
 				list.add("exclude");
 				return list;
 			}
@@ -436,16 +501,41 @@ public final class Wave4CommandsHelper {
 					list.add("step");
 					list.add("trailer");
 				}
+			} else if ("stepper".equals(sub)) {
+				if (args.length <= 2) {
+					list.add("previous");
+					list.add("next");
+					list.add("delay");
+					list.add("reset");
+				} else if (args.length == 3 && "delay".equals(args[1])) {
+					list.add("65");
+					list.add("0");
+				}
+			} else if ("trailer".equals(sub)) {
+				if (args.length <= 2) {
+					list.add("clear");
+					list.add("togglevis");
+				}
 			} else if ("exclude".equals(sub)) {
 				String[] rest = CommandLeaf.shiftArgs(args, 1);
 				if (rest.length <= 1) {
 					list.add("add");
 					list.add("remove");
+					list.add("toggle");
 					list.add("clear");
-				} else if ("add".equals(rest[0])) {
-					list.addAll(Tracker.getShownProfiles(Tracker.selected));
-				} else if ("remove".equals(rest[0])) {
-					list.addAll(Tracker.getBlacklistedProfiles(Tracker.selected));
+				} else if (rest.length == 2 && Tracker.selected != null) {
+					if ("add".equals(rest[0])) {
+						list.addAll(Tracker.getShownProfiles(Tracker.selected));
+					} else if ("remove".equals(rest[0])) {
+						list.addAll(Tracker.getBlacklistedProfiles(Tracker.selected));
+					} else if ("toggle".equals(rest[0])) {
+						list.addAll(Tracker.getShownProfiles(Tracker.selected));
+						for (String hidden : Tracker.getBlacklistedProfiles(Tracker.selected)) {
+							if (!list.contains(hidden)) {
+								list.add(hidden);
+							}
+						}
+					}
 				}
 			}
 			return list;
@@ -495,6 +585,9 @@ public final class Wave4CommandsHelper {
 			if (wandBridge != null) {
 				return wandBridge.trySave(player, name);
 			}
+			if (Wave4GearRegistrar.wand_leaf != null) {
+				return Wave4GearRegistrar.wand_leaf.trySave(player, name);
+			}
 			Item item = GameRegistry.findItem(CursedAddon.MODID, "wand_leaf");
 			if (item != null) {
 				try {
@@ -512,6 +605,9 @@ public final class Wave4CommandsHelper {
 		private static boolean tryRemove(EntityPlayer player) {
 			if (wandBridge != null) {
 				return wandBridge.tryRemove(player);
+			}
+			if (Wave4GearRegistrar.wand_leaf != null) {
+				return Wave4GearRegistrar.wand_leaf.tryRemove(player);
 			}
 			Item item = GameRegistry.findItem(CursedAddon.MODID, "wand_leaf");
 			if (item != null) {

@@ -789,3 +789,5 @@ trait.blastres=爆炸抗性: %s
 trait.fallout=辐射
 trait.nuclearbomb=核弹
 trait.radshield=辐射屏蔽
+
+trait.toxic=有毒

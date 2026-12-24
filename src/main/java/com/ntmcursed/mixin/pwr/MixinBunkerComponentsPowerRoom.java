@@ -17,26 +17,12 @@ public abstract class MixinBunkerComponentsPowerRoom extends Component {
 		at = @At(
 			value = "INVOKE",
 			target = "Lcom/hbm/world/gen/component/BunkerComponents$PowerRoom;placeBlockAtCurrentPosition(Lnet/minecraft/world/World;Lnet/minecraft/block/Block;IIIILnet/minecraft/world/gen/structure/StructureBoundingBox;)V",
-			remap = false
+			remap = true
 		),
 		remap = false,
-		require = 0
+		require = 1
 	)
-	private void ntmcursed$replacePowerRoomBlockDev(PowerRoom instance, World world, Block block, int meta, int x, int y, int z, StructureBoundingBox box) {
-		this.placeBlockAtCurrentPosition(world, PWRHooks.replaceBunkerBlock(block), meta, x, y, z, box);
-	}
-
-	@Redirect(
-		method = {"addComponentParts", "func_74875_a"},
-		at = @At(
-			value = "INVOKE",
-			target = "Lcom/hbm/world/gen/component/BunkerComponents$PowerRoom;func_151550_a(Lnet/minecraft/world/World;Lnet/minecraft/block/Block;IIIILnet/minecraft/world/gen/structure/StructureBoundingBox;)V",
-			remap = false
-		),
-		remap = false,
-		require = 0
-	)
-	private void ntmcursed$replacePowerRoomBlockSrg(PowerRoom instance, World world, Block block, int meta, int x, int y, int z, StructureBoundingBox box) {
+	private void ntmcursed$replacePowerRoomBlock(PowerRoom instance, World world, Block block, int meta, int x, int y, int z, StructureBoundingBox box) {
 		this.placeBlockAtCurrentPosition(world, PWRHooks.replaceBunkerBlock(block), meta, x, y, z, box);
 	}
 }

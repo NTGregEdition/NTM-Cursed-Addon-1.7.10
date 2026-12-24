@@ -297,7 +297,11 @@ public class ItemWandSaving extends AddonItemBase {
 						Wave4GearPackets.sendSavingWandSave(player, null, null);
 					}
 				};
-				task.confirm(new LeafiaBuf(null));
+				try {
+					task.confirm(new LeafiaBuf(null));
+				} finally {
+					waitingTasks.remove(task.identifier);
+				}
 			}
 		};
 

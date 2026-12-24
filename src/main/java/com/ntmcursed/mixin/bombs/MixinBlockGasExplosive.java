@@ -12,19 +12,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public class MixinBlockGasExplosive {
 	@Redirect(
 			method = "combust",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;newExplosion(Lnet/minecraft/entity/Entity;DDDFZZ)Lnet/minecraft/world/Explosion;", remap = false),
-			require = 0
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;newExplosion(Lnet/minecraft/entity/Entity;DDDFZZ)Lnet/minecraft/world/Explosion;", remap = true),
+			remap = false,
+			require = 1
 	)
-	private Explosion leafia$onCombustDev(World world, Entity entity, double x, double y, double z, float strength, boolean flaming, boolean damagesTerrain) {
-		return world.newExplosion(entity, x, y, z, 2.0F, true, true);
-	}
-
-	@Redirect(
-			method = "combust",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;func_72885_a(Lnet/minecraft/entity/Entity;DDDFZZ)Lnet/minecraft/world/Explosion;", remap = false),
-			require = 0
-	)
-	private Explosion leafia$onCombustSrg(World world, Entity entity, double x, double y, double z, float strength, boolean flaming, boolean damagesTerrain) {
+	private Explosion leafia$onCombust(World world, Entity entity, double x, double y, double z, float strength, boolean flaming, boolean damagesTerrain) {
 		return world.newExplosion(entity, x, y, z, 2.0F, true, true);
 	}
 }

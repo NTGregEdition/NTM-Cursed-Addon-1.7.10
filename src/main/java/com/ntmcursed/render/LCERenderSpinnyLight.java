@@ -1,5 +1,9 @@
 package com.ntmcursed.render;
 
+import java.lang.reflect.Field;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -13,12 +17,16 @@ import org.lwjgl.opengl.GL11;
 /**
  * 1.7.10 adaptation of upstream {@code LCERenderSpinnyLight}.
  * 1.7.10 HBM lacks {@code ModBlocks.spinny_light} / {@code TileEntitySpinnyLight}, so this exposes the
- * compiled cone display lists and TESR rendering hook for standalone or later-wired beacons.
+ * lazily-compiled cone display lists and TESR rendering hook for standalone or optionally-bound beacons.
  */
 @SideOnly(Side.CLIENT)
 public class LCERenderSpinnyLight extends TileEntitySpecialRenderer {
 
 	public static int[] coneMeshes = null;
+
+	private static final Object MISSING_FIELD = new Object();
+	private static final Map<Class<?>, Object> COLOR_FIELDS = new ConcurrentHashMap<Class<?>, Object>();
+	private static final Map<Class<?>, Object> TIME_FIELDS = new ConcurrentHashMap<Class<?>, Object>();
 
 	public static void ensureConeMeshes() {
 		if (coneMeshes != null) {
@@ -45,15 +53,66 @@ public class LCERenderSpinnyLight extends TileEntitySpecialRenderer {
 		if (!powered) {
 			return;
 		}
-		float time = (te.getWorldObj().getTotalWorldTime() % 10000L) + partialTicks;
-		renderLightBeam(x, y, z, meta & 7, 14, time);
+		long timeAdded = readTimeAdded(te);
+		int colorIndex = readColorIndex(te);
+		float time = ((te.getWorldObj().getTotalWorldTime() - timeAdded) % 10000L) + partialTicks;
+		renderLightBeam(x, y, z, meta & 7, colorIndex, time);
+	}
+
+	private static long readTimeAdded(TileEntity te) {
+		Field f = resolveField(TIME_FIELDS, te.getClass(), "timeAdded");
+		if (f != null) {
+			try {
+				return f.getLong(te);
+			} catch (Exception ignored) {
+			}
+		}
+		return 0L;
+	}
+
+	private static int readColorIndex(TileEntity te) {
+		Field f = resolveField(COLOR_FIELDS, te.getClass(), "color");
+		if (f != null) {
+			try {
+				Object val = f.get(te);
+				if (val instanceof Number) {
+					return ((Number) val).intValue();
+				}
+				if (val instanceof Enum<?>) {
+					return ((Enum<?>) val).ordinal();
+				}
+			} catch (Exception ignored) {
+			}
+		}
+		return 14;
+	}
+
+	private static Field resolveField(Map<Class<?>, Object> cache, Class<?> cls, String name) {
+		Object cached = cache.get(cls);
+		if (cached == MISSING_FIELD) {
+			return null;
+		}
+		if (cached instanceof Field) {
+			return (Field) cached;
+		}
+		try {
+			Field f = cls.getField(name);
+			cache.put(cls, f);
+			return f;
+		} catch (Exception ignored) {
+			cache.put(cls, MISSING_FIELD);
+			return null;
+		}
 	}
 
 	public static void renderLightBeam(double x, double y, double z, int facingMeta, int colorIndex, float time) {
 		ensureConeMeshes();
 		int safeColor = Math.max(0, Math.min(colorIndex, coneMeshes.length - 1));
 
-		GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+		float prevLightX = OpenGlHelper.lastBrightnessX;
+		float prevLightY = OpenGlHelper.lastBrightnessY;
+
+		GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT);
 		GL11.glPushMatrix();
 		GL11.glTranslated(x + 0.5D, y + 0.5D, z + 0.5D);
 		switch (facingMeta) {
@@ -83,6 +142,7 @@ public class LCERenderSpinnyLight extends TileEntitySpecialRenderer {
 		GL11.glTranslated(0.0D, -0.5D, 0.0D);
 
 		OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0F, 240.0F);
+		GL11.glShadeModel(GL11.GL_SMOOTH);
 		GL11.glDisable(GL11.GL_TEXTURE_2D);
 		GL11.glDisable(GL11.GL_LIGHTING);
 		GL11.glAlphaFunc(GL11.GL_GREATER, 0.0F);
@@ -94,6 +154,10 @@ public class LCERenderSpinnyLight extends TileEntitySpecialRenderer {
 		GL11.glRotated((time * 12.0D) % 360.0D, 0.0D, 1.0D, 0.0D);
 		GL11.glCallList(coneMeshes[safeColor]);
 
+		GL11.glShadeModel(GL11.GL_FLAT);
+		GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+		GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+		OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, prevLightX, prevLightY);
 		GL11.glPopMatrix();
 		GL11.glPopAttrib();
 	}

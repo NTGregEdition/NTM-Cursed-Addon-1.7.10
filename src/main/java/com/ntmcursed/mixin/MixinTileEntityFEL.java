@@ -48,14 +48,19 @@ public abstract class MixinTileEntityFEL extends TileEntityMachineBase {
 		super(slotCount);
 	}
 
-	// NTM's beam has just stored how far it got when it asks for the resistance of that block. The call is named differently in a development environment and in a built game, only one of the two matches.
-	@Inject(method = {"updateEntity", "func_145845_h"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getExplosionResistance(Lnet/minecraft/entity/Entity;)F", remap = false), cancellable = true, remap = false, require = 0)
+	// NTM's beam has just stored how far it got when it asks for the resistance of that block.
+	@Inject(
+		method = {"updateEntity", "func_145845_h"},
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/block/Block;getExplosionResistance(Lnet/minecraft/entity/Entity;)F",
+			remap = true
+		),
+		cancellable = true,
+		remap = false,
+		require = 1
+	)
 	private void dfc$absorbBeam(CallbackInfo ci) {
-		if(dfc$absorb()) ci.cancel();
-	}
-
-	@Inject(method = {"updateEntity", "func_145845_h"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;func_149638_a(Lnet/minecraft/entity/Entity;)F", remap = false), cancellable = true, remap = false, require = 0)
-	private void dfc$absorbBeamObf(CallbackInfo ci) {
 		if(dfc$absorb()) ci.cancel();
 	}
 

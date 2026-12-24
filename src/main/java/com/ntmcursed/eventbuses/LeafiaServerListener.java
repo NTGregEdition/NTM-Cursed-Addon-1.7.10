@@ -8,15 +8,21 @@ import com.hbm.util.ContaminationUtil;
 import com.hbm.util.ContaminationUtil.ContaminationType;
 import com.hbm.util.ContaminationUtil.HazardType;
 import com.ntmcursed.dev.optimization.LeafiaParticlePacket;
+import com.ntmcursed.eventbuses.interfaces.INotifyEventListener;
 import com.ntmcursed.hazards.types.HazardTypeSharpEdges;
 import com.ntmcursed.init.LeafiaDamageSource;
+import com.ntmcursed.interfaces.bombs.IMixinTomSaveData;
 import com.ntmcursed.llib.group.LeafiaMap;
+import com.ntmcursed.misc.StructuralIntegrityHandler;
 import com.ntmcursed.passive.LeafiaPassiveServer;
 import com.ntmcursed.net.CursedSoundNames;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerChangedDimensionEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
@@ -29,6 +35,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -43,6 +50,7 @@ import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -81,6 +89,10 @@ public class LeafiaServerListener {
 			if (seismicGetter != null) {
 				return seismicGetter.apply(TomSaveData.forWorld(world));
 			}
+			TomSaveData data = TomSaveData.forWorld(world);
+			if (data instanceof IMixinTomSaveData) {
+				return ((IMixinTomSaveData) data).leafia$getSeismic();
+			}
 			Float val = FALLBACK_SEISMIC.get(world.provider.dimensionId);
 			return val == null ? 0.0F : val;
 		}
@@ -90,7 +102,12 @@ public class LeafiaServerListener {
 			if (seismicSetter != null) {
 				seismicSetter.accept(TomSaveData.forWorld(world), value);
 			} else {
-				FALLBACK_SEISMIC.put(world.provider.dimensionId, value);
+				TomSaveData data = TomSaveData.forWorld(world);
+				if (data instanceof IMixinTomSaveData) {
+					((IMixinTomSaveData) data).leafia$setSeismic(value);
+				} else {
+					FALLBACK_SEISMIC.put(world.provider.dimensionId, value);
+				}
 			}
 		}
 
@@ -101,14 +118,15 @@ public class LeafiaServerListener {
 			}
 			float settle = 1.0F / 9600000.0F; // 400 days to end shaking
 			TomSaveData data = TomSaveData.forWorld(event.world);
+			boolean backedByData = seismicSetter != null || data instanceof IMixinTomSaveData;
 			if (data.fire > 0) {
 				setSeismic(event.world, 1.0F);
-				if (seismicSetter != null) data.markDirty();
+				if (backedByData) data.markDirty();
 			} else {
 				float cur = getSeismic(event.world);
 				if (cur > 0.0F) {
 					setSeismic(event.world, Math.max(0.0F, cur - settle));
-					if (seismicSetter != null) data.markDirty();
+					if (backedByData) data.markDirty();
 				}
 			}
 		}
@@ -139,6 +157,17 @@ public class LeafiaServerListener {
 				for (Consumer<EntityPlayerMP> hook : LOGIN_HOOKS) {
 					hook.accept(player);
 				}
+				LeafiaPassiveServer.syncWorldGlobalToPlayer(player, false);
+			}
+		}
+
+		@SubscribeEvent
+		public void onPlayerChangedDimension(PlayerChangedDimensionEvent evt) {
+			if (evt.player instanceof EntityPlayerMP) {
+				LeafiaPassiveServer.syncWorldGlobalToPlayer(
+					(EntityPlayerMP) evt.player,
+					LeafiaPassiveServer.wasDimensionSeismicActive(evt.fromDim)
+				);
 			}
 		}
 
@@ -184,6 +213,62 @@ public class LeafiaServerListener {
 		public static ToIntFunction<EntityLivingBase> skinDamageGetter = null;
 		public static BiConsumer<EntityLivingBase, Integer> skinHurter = null;
 		public static final List<ShieldImpactHandler> SHIELD_HANDLERS = new ArrayList<>();
+		public static final Map<INotifyEventListener, Long> notifyEventListeners = new ConcurrentHashMap<>();
+
+		public static void registerNotifyListener(INotifyEventListener listener) {
+			if (listener == null) return;
+			if (listener instanceof TileEntity && ((TileEntity) listener).isInvalid()) return;
+			notifyEventListeners.put(listener, Long.valueOf(System.currentTimeMillis()));
+		}
+
+		public static void dispatchNotifyListeners(World world, int x, int y, int z, Block neighborBlock) {
+			if (notifyEventListeners.isEmpty()) return;
+			List<INotifyEventListener> snapshot = new ArrayList<INotifyEventListener>(notifyEventListeners.keySet());
+			for (int i = 0; i < snapshot.size(); i++) {
+				INotifyEventListener listener = snapshot.get(i);
+				if (listener == null) {
+					continue;
+				}
+				if (listener instanceof TileEntity && ((TileEntity) listener).isInvalid()) {
+					notifyEventListeners.remove(listener);
+					continue;
+				}
+				listener.onNeighborChange(world, x, y, z, neighborBlock);
+			}
+		}
+
+		public static void expireNotifyListeners() {
+			if (!notifyEventListeners.isEmpty()) {
+				long cutoff = System.currentTimeMillis() - 60_000L;
+				List<INotifyEventListener> listeners = new ArrayList<INotifyEventListener>(notifyEventListeners.keySet());
+				for (int i = 0; i < listeners.size(); i++) {
+					INotifyEventListener listener = listeners.get(i);
+					Long timestamp = notifyEventListeners.get(listener);
+					if (timestamp == null || timestamp.longValue() < cutoff) {
+						notifyEventListeners.remove(listener);
+						continue;
+					}
+					if (listener instanceof TileEntity && ((TileEntity) listener).isInvalid()) {
+						notifyEventListeners.remove(listener);
+					}
+				}
+			}
+			if (!INotifyEventListener.LISTENERS.isEmpty()) {
+				List<WeakReference<INotifyEventListener>> stale = null;
+				for (WeakReference<INotifyEventListener> ref : INotifyEventListener.LISTENERS) {
+					INotifyEventListener listener = ref.get();
+					if (listener == null || (listener instanceof TileEntity && ((TileEntity) listener).isInvalid())) {
+						if (stale == null) stale = new ArrayList<WeakReference<INotifyEventListener>>();
+						stale.add(ref);
+					}
+				}
+				if (stale != null) {
+					synchronized (INotifyEventListener.LISTENERS) {
+						INotifyEventListener.LISTENERS.removeAll(stale);
+					}
+				}
+			}
+		}
 
 		public void handleRains(EntityLivingBase entity) {
 			World world = entity.worldObj;
@@ -223,6 +308,18 @@ public class LeafiaServerListener {
 
 		@SubscribeEvent
 		public void onBlockPlaced(BlockEvent.PlaceEvent evt) {
+			if (!evt.isCanceled() && evt.world != null && !evt.world.isRemote && Tom.getSeismic(evt.world) > 0.0F) {
+				final World world = evt.world;
+				final int x = evt.x;
+				final int y = evt.y;
+				final int z = evt.z;
+				LeafiaPassiveServer.queueFunction(new Runnable() {
+					@Override
+					public void run() {
+						StructuralIntegrityHandler.handleBlock(world, x, y, z);
+					}
+				});
+			}
 			for (BiConsumer<World, BlockEvent.PlaceEvent> hook : BLOCK_PLACE_HOOKS) {
 				hook.accept(evt.world, evt);
 			}
@@ -241,10 +338,17 @@ public class LeafiaServerListener {
 		}
 
 		@SubscribeEvent
+		public void worldUnload(WorldEvent.Unload evt) {
+			if (evt.world == null || evt.world.isRemote) return;
+			LeafiaPassiveServer.clearDimensionSyncState(evt.world.provider.dimensionId);
+		}
+
+		@SubscribeEvent(priority = EventPriority.LOWEST)
 		public void onEntityHurt(LivingHurtEvent evt) {
+			if (evt.isCanceled() || evt.ammount <= 0.0F) return;
 			DamageSource src = evt.source;
 			EntityLivingBase entity = evt.entityLiving;
-			if (src == null || entity == null || entity.worldObj.isRemote) return;
+			if (src == null || entity == null || entity.worldObj == null || entity.worldObj.isRemote) return;
 			Random rng = entity.getRNG();
 			if (src.isFireDamage()) {
 				int skinDmg = 0;
@@ -277,7 +381,9 @@ public class LeafiaServerListener {
 
 		@SubscribeEvent
 		public void onEntityHit(LivingAttackEvent evt) {
+			if (evt.isCanceled()) return;
 			EntityLivingBase entity = evt.entityLiving;
+			if (entity == null || entity.worldObj == null || entity.worldObj.isRemote) return;
 			Entity cause = evt.source != null ? evt.source.getSourceOfDamage() : null;
 			if (entity instanceof EntityPlayer && cause != null && !SHIELD_HANDLERS.isEmpty()) {
 				EntityPlayer player = (EntityPlayer) entity;
@@ -304,21 +410,37 @@ public class LeafiaServerListener {
 	public static class SharpEdges {
 		public static final LeafiaMap<Entity, Float> damageCache = new LeafiaMap<>();
 
-		@SubscribeEvent
+		public static void pruneDeadCache() {
+			if (damageCache.isEmpty()) return;
+			List<Entity> keys = new ArrayList<Entity>(damageCache.keySet());
+			for (int i = 0; i < keys.size(); i++) {
+				Entity e = keys.get(i);
+				if (e == null || e.isDead || e.worldObj == null) {
+					damageCache.remove(e);
+				}
+			}
+		}
+
+		@SubscribeEvent(priority = EventPriority.LOWEST)
 		public void onEntityHurt(LivingHurtEvent evt) {
-			if (evt.entity == null || evt.entity.worldObj.isRemote || evt.source == null) return;
+			if (evt.isCanceled() || evt.ammount <= 0.0F) return;
+			if (evt.entity == null || evt.entity.worldObj == null || evt.entity.worldObj.isRemote || evt.source == null) return;
 			DamageSource src = evt.source;
 			if (!src.equals(LeafiaDamageSource.pointed)) {
 				damageCache.put(evt.entity, evt.ammount);
-			}
-			if (src.equals(DamageSource.fall)) {
-				sharpDamageEntity(evt.entity, evt.ammount, getItems(evt.entity));
+				// Forge 1.7.10 lacks LivingKnockBackEvent; EntityLivingBase.attackEntityFrom invokes knockBack
+				// whenever DamageSource.getEntity() != null, so trigger sharp-inventory cuts here safely after blocking.
+				if (src.equals(DamageSource.fall) || src.getEntity() != null) {
+					sharpDamageEntity(evt.entity, evt.ammount, getItems(evt.entity));
+				}
 			}
 		}
 
 		@SubscribeEvent
 		public void onEntityHit(LivingAttackEvent evt) {
-			if (evt.entity == null || evt.entity.worldObj.isRemote || evt.source == null) return;
+			if (evt.isCanceled() || evt.ammount <= 0.0F) return;
+			if (evt.entity == null || evt.entity.worldObj == null || evt.entity.worldObj.isRemote || evt.source == null) return;
+			if (evt.source.equals(LeafiaDamageSource.pointed)) return;
 			Entity attacker = evt.source.getSourceOfDamage();
 			if (attacker instanceof EntityLivingBase) {
 				ItemStack held = ((EntityLivingBase) attacker).getHeldItem();
@@ -330,18 +452,21 @@ public class LeafiaServerListener {
 
 		@SubscribeEvent
 		public void onItemPickup(EntityItemPickupEvent evt) {
-			if (evt.entity == null || evt.entity.worldObj.isRemote || evt.item == null) return;
+			if (evt.isCanceled()) return;
+			if (evt.entity == null || evt.entity.worldObj == null || evt.entity.worldObj.isRemote || evt.item == null) return;
 			ItemStack stack = evt.item.getEntityItem();
 			if (stack != null) {
 				sharpDamageEntity(evt.entity, 1.0F, Collections.singletonList(stack));
 			}
 		}
 
-		/** Hook for entity knockback mixins in 1.7.10 (Forge 1.7.10 has no LivingKnockBackEvent). */
+		/** Hook for entity knockback callers/tests in 1.7.10 (Forge 1.7.10 has no LivingKnockBackEvent). */
 		public static void onEntityKnockback(Entity entity, float strength) {
-			if (entity != null && !entity.worldObj.isRemote && strength > 0.0F && damageCache.containsKey(entity)) {
-				float damage = damageCache.get(entity);
-				new SharpEdges().sharpDamageEntity(entity, damage, getItemsStatic(entity));
+			if (entity != null && entity.worldObj != null && !entity.worldObj.isRemote && strength > 0.0F && damageCache.containsKey(entity)) {
+				Float damage = damageCache.get(entity);
+				if (damage != null && damage.floatValue() > 0.0F) {
+					new SharpEdges().sharpDamageEntity(entity, damage.floatValue(), getItemsStatic(entity));
+				}
 			}
 		}
 

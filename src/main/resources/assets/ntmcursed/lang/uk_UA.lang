@@ -628,3 +628,5 @@ trait.blastres=Вибухостійкість: %s
 trait.fallout=Fallout
 trait.nuclearbomb=Ядерна бомба
 trait.radshield=Радіаційний захист
+
+trait.toxic=Токсично

@@ -1018,3 +1018,5 @@ tile.leafia_concrete_fluid.name=Liquid Concrete
 tile.oxygen_fluid.name=Liquid Oxygen
 tile.light_lit.name=Fluorescent Light (Lit)
 tile.light_emitter.name=Light Emitter
+
+trait.toxic=Toxic

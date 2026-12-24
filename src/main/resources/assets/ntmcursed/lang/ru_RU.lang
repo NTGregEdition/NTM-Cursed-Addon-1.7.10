@@ -583,3 +583,5 @@ trait.blastres=Защита от взрывов: %s
 trait.fallout=Радиационное заражение
 trait.nuclearbomb=Ядерная бомба
 trait.radshield=Защита от радиации
+
+trait.toxic=Токсично

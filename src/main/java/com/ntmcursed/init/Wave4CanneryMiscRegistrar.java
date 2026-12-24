@@ -169,7 +169,11 @@ public final class Wave4CanneryMiscRegistrar {
 	private static void registerAddonOreDictAndHazardDeltas() {
 		populateAddonOreDictHazards();
 
-		// Note: HBM 1.7.10 lacks HazardTypeToxic; PB/BE/CD/AS toxic entries await a 1.7.10 toxic hazard backport.
+		registerToxicOreHazard(OreDictManager.PB, 1.75F);
+		registerToxicOreHazard(OreDictManager.BE, 1.75F);
+		registerToxicOreHazard(OreDictManager.CD, 5.0F);
+		registerToxicOreHazard(OreDictManager.AS, 10.0F);
+
 		ItemRads.fissium.register(CursedOreDict.FS);
 		ItemRads.fissite.register(CursedOreDict.FSALLOY);
 		ItemRads.nuclium279.register(CursedOreDict.NC279);
@@ -291,6 +295,30 @@ public final class Wave4CanneryMiscRegistrar {
 				continue;
 			}
 			container.register(oreName, entry.getValue());
+		}
+	}
+
+	private static void registerToxicOreHazard(DictFrame frame, float baseLevel) {
+		Map<String, Float> map = AddonOreDictHazards.dictMap.get(frame);
+		if (map == null) {
+			return;
+		}
+		for (Map.Entry<String, Float> entry : map.entrySet()) {
+			String key = entry.getKey();
+			if (!isRegularHazardPrefix(key)) {
+				continue;
+			}
+			HazardData data = HazardSystem.oreMap.get(key);
+			if (data != null && hasHazardType(data, com.ntmcursed.hazards.types.HazardTypeToxic.class)) {
+				continue;
+			}
+			if (data == null) {
+				data = new HazardData();
+				HazardSystem.oreMap.put(key, data);
+			}
+			float mult = entry.getValue();
+			float level = baseLevel + (baseLevel * mult - baseLevel) * 0.25F;
+			data.addEntry(com.ntmcursed.hazards.types.HazardTypeToxic.INSTANCE, level);
 		}
 	}
 

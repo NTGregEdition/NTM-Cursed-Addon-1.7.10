@@ -4,6 +4,7 @@ import com.hbm.blocks.IRadResistantBlock;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.dev.optimization.bitbyte.LeafiaBuf;
 import com.ntmcursed.dev.optimization.diagnosis.RecordablePacket;
+import com.ntmcursed.misc.StructuralIntegrityHandler;
 import com.ntmcursed.net.CursedNet;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.network.NetworkRegistry.TargetPoint;
@@ -19,14 +20,20 @@ import net.minecraft.world.World;
 import java.util.function.Consumer;
 
 public class ImpactSeismic {
-	public static float seismic = 0.0F;
+	public static volatile float seismic = 0.0F;
 
 	public interface CollapseChecker {
 		boolean shouldCollapse(World world, int x, int y, int z);
 	}
 
-	/** Optional hook wired if structural integrity is enabled/available. */
-	public static CollapseChecker collapseChecker = null;
+	/** Hook evaluating whether a shaken block should collapse; defaults to StructuralIntegrityHandler simulation. */
+	public static CollapseChecker collapseChecker = new CollapseChecker() {
+		@Override
+		public boolean shouldCollapse(World world, int x, int y, int z) {
+			StructuralIntegrityHandler.SimulationData sim = StructuralIntegrityHandler.SERVER.handleBlock(world, x, y, z, true, false, null);
+			return sim != null && sim.maxRatio >= 1.0D;
+		}
+	};
 
 	public static void tryCollapseBlock(World world, int x, int y, int z, Block block) {
 		if (world == null || world.isRemote || block == null) return;

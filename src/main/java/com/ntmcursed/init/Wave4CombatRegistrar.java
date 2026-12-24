@@ -32,6 +32,7 @@ import com.ntmcursed.eventbuses.LeafiaServerListener;
 import com.ntmcursed.net.CursedNet;
 import com.ntmcursed.overwrite_contents.packets.LaserDetonatorPacket;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -280,7 +281,7 @@ public final class Wave4CombatRegistrar {
 	}
 
 	public static final class CombatEventHandler {
-		@SubscribeEvent
+		@SubscribeEvent(priority = EventPriority.HIGH)
 		public void onLivingHurt(LivingHurtEvent evt) {
 			if (evt.isCanceled() || evt.ammount <= 0.0F || !(evt.entityLiving instanceof EntityPlayer)) {
 				return;
@@ -304,6 +305,9 @@ public final class Wave4CombatRegistrar {
 
 			if (held.getMaxDamage() > 0 && blockedDamage >= 3.0F) {
 				held.damageItem(1 + MathHelper.floor_float(blockedDamage), player);
+				if (held.stackSize <= 0) {
+					player.destroyCurrentEquippedItem();
+				}
 			}
 			player.worldObj.playSoundAtEntity(player, "random.anvil_land", 0.5F, 0.8F + player.getRNG().nextFloat() * 0.4F);
 
@@ -379,6 +383,7 @@ public final class Wave4CombatRegistrar {
 			if (evt.player != null) {
 				UUID id = evt.player.getUniqueID();
 				AddonShieldItem.chargePrepare.remove(id);
+				AddonShieldItem.chargeCooldown.remove(id);
 				AddonShieldItem.chargeCooldownUntil.remove(id);
 				ILockonWeapon.GetLockonResponsePacket.lockons.remove(id);
 			}

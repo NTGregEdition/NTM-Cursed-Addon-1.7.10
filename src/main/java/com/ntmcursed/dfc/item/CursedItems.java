@@ -206,6 +206,7 @@ public final class CursedItems {
 			hasEntry |= addHazEntry(data, HazardRegistry.DIGAMMA, hazardItem.digamma, hazardItem.mods);
 			hasEntry |= addHazEntry(data, HazardRegistry.HOT, hazardItem.fire, hazardItem.mods);
 			hasEntry |= addHazEntry(data, HazardTypeCryogenic.INSTANCE, hazardItem.cryogenic, hazardItem.mods);
+			hasEntry |= addHazEntry(data, com.ntmcursed.hazards.types.HazardTypeToxic.INSTANCE, hazardItem.toxic, hazardItem.mods);
 			hasEntry |= addHazEntry(data, HazardRegistry.BLINDING, hazardItem.blinding ? 110 : 0, hazardItem.mods);
 			hasEntry |= addHazEntry(data, HazardRegistry.ASBESTOS, hazardItem.asbestos, hazardItem.mods);
 			hasEntry |= addHazEntry(data, HazardRegistry.COAL, hazardItem.coal, hazardItem.mods);

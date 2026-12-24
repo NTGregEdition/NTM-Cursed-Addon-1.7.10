@@ -1,6 +1,5 @@
 package com.ntmcursed.contents.machines.elevators;
 
-import com.hbm.util.EnumUtil;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity;
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity.BellButton;
@@ -9,10 +8,9 @@ import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity.ElevatorButt
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity.FireButton;
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity.FloorButton;
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity.OpenButton;
-import com.ntmcursed.contents.machines.elevators.items.radio.EvRadioItem.ElevatorMusic;
+import com.ntmcursed.contents.machines.elevators.items.radio.EvRadioItem;
 import com.ntmcursed.dev.optimization.bitbyte.LeafiaBuf;
 import com.ntmcursed.dev.optimization.diagnosis.RecordablePacket;
-import com.ntmcursed.init.Wave3ElevatorRegistrar;
 import com.ntmcursed.llib.technical.FifthString;
 import com.ntmcursed.net.CursedNet;
 import com.ntmcursed.passive.LeafiaPassiveServer;
@@ -665,6 +663,22 @@ public final class ElevatorNetPackets {
 			}
 		}
 
+		/**
+		 * Applies a radio sync request or station save directly on the server for {@code player}'s held {@link EvRadioItem}.
+		 * @return {@code true} if the player was holding an {@link EvRadioItem} and the packet was handled
+		 */
+		public static boolean handleOnServer(EntityPlayer player, EvRadioServerPacket message) {
+			if (player == null || message == null) return false;
+			ItemStack stack = player.getHeldItem();
+			if (stack == null || !(stack.getItem() instanceof EvRadioItem)) return false;
+			if (!message.isSave) {
+				int[] stations = EvRadioItem.readStations(stack);
+				sendToClient(new EvRadioClientPacket(stations[0], stations[1], stations[2]), player);
+				return true;
+			}
+			return EvRadioItem.saveStationsToHeldItem(player, message.upOrdinal, message.downOrdinal, message.idleOrdinal);
+		}
+
 		public static class Handler implements IMessageHandler<EvRadioServerPacket, IMessage> {
 			@Override
 			public IMessage onMessage(final EvRadioServerPacket message, MessageContext ctx) {
@@ -672,49 +686,7 @@ public final class ElevatorNetPackets {
 				LeafiaPassiveServer.queueFunction(new Runnable() {
 					@Override
 					public void run() {
-						if (player == null) return;
-						ItemStack stack = player.getHeldItem();
-						if (stack == null || stack.getItem() != Wave3ElevatorRegistrar.ev_radio) return;
-						if (!message.isSave) {
-							NBTTagCompound compound = stack.getTagCompound();
-							int up = -1;
-							int down = -1;
-							int idle = -1;
-							if (compound != null) {
-								if (compound.hasKey("up")) {
-									try {
-										up = ElevatorMusic.valueOf(compound.getString("up")).ordinal();
-									} catch (IllegalArgumentException ignored) {
-									}
-								}
-								if (compound.hasKey("down")) {
-									try {
-										down = ElevatorMusic.valueOf(compound.getString("down")).ordinal();
-									} catch (IllegalArgumentException ignored) {
-									}
-								}
-								if (compound.hasKey("idle")) {
-									try {
-										idle = ElevatorMusic.valueOf(compound.getString("idle")).ordinal();
-									} catch (IllegalArgumentException ignored) {
-									}
-								}
-							}
-							sendToClient(new EvRadioClientPacket(up, down, idle), player);
-						} else {
-							NBTTagCompound compound = new NBTTagCompound();
-							if (message.upOrdinal >= 0) {
-								compound.setString("up", EnumUtil.grabEnumSafely(ElevatorMusic.class, message.upOrdinal).name());
-							}
-							if (message.downOrdinal >= 0) {
-								compound.setString("down", EnumUtil.grabEnumSafely(ElevatorMusic.class, message.downOrdinal).name());
-							}
-							if (message.idleOrdinal >= 0) {
-								compound.setString("idle", EnumUtil.grabEnumSafely(ElevatorMusic.class, message.idleOrdinal).name());
-							}
-							stack.setTagCompound(compound);
-							player.inventoryContainer.detectAndSendChanges();
-						}
+						handleOnServer(player, message);
 					}
 				});
 				return null;

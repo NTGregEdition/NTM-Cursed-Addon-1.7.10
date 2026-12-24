@@ -11,7 +11,10 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import com.ntmcursed.eventbuses.LeafiaServerListener;
 import com.ntmcursed.eventbuses.interfaces.INotifyEventListener;
+import com.ntmcursed.misc.StructuralIntegrityHandler;
+import com.ntmcursed.passive.LeafiaPassiveServer;
 import com.ntmcursed.unsorted.IEntityCustomCollision;
 
 import cpw.mods.fml.relauncher.Side;
@@ -119,8 +122,23 @@ public final class EarlyMixinHooks {
 	public static void onNeighborNotify(World world, int x, int y, int z, Block neighborBlock, int skipSide) {
 		if (world == null || world.isRemote) return;
 		INotifyEventListener.dispatchNeighborChange(world, x, y, z, neighborBlock);
+		LeafiaServerListener.Unsorted.dispatchNotifyListeners(world, x, y, z, neighborBlock);
 		for (NeighborNotifyHandler handler : NEIGHBOR_NOTIFY_HANDLERS) {
 			handler.onNeighborNotify(world, x, y, z, neighborBlock, skipSide);
+		}
+		if (StructuralIntegrityHandler.AUTOMATIC) {
+			final World targetWorld = world;
+			final int bx = x;
+			final int by = y;
+			final int bz = z;
+			LeafiaPassiveServer.queueFunction(new Runnable() {
+				@Override
+				public void run() {
+					if (StructuralIntegrityHandler.AUTOMATIC) {
+						StructuralIntegrityHandler.handleBlock(targetWorld, bx, by, bz);
+					}
+				}
+			});
 		}
 	}
 

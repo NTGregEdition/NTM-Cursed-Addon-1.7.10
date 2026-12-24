@@ -9,7 +9,6 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -46,29 +45,12 @@ public abstract class MixinEntityZirnoxDebris extends EntityDebrisBase implement
 		at = @At(
 			value = "INVOKE",
 			target = "Lnet/minecraft/world/World;setBlockToAir(III)Z",
-			remap = false
+			remap = true
 		),
-		require = 0
+		require = 1,
+		remap = false
 	)
-	private boolean leafia$onSetBlockToAirDev(World instance, int x, int y, int z) {
-		return leafia$handleSetBlockToAir(instance, x, y, z);
-	}
-
-	@Redirect(
-		method = {"onUpdate", "func_70071_h_"},
-		at = @At(
-			value = "INVOKE",
-			target = "Lnet/minecraft/world/World;func_147468_f(III)Z",
-			remap = false
-		),
-		require = 0
-	)
-	private boolean leafia$onSetBlockToAirObf(World instance, int x, int y, int z) {
-		return leafia$handleSetBlockToAir(instance, x, y, z);
-	}
-
-	@Unique
-	private boolean leafia$handleSetBlockToAir(World instance, int x, int y, int z) {
+	private boolean leafia$onSetBlockToAir(World instance, int x, int y, int z) {
 		if (instance.getBlock(x, y, z) instanceof RBMKDebrisSmoke) {
 			return false;
 		}

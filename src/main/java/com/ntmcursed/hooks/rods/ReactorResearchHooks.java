@@ -101,9 +101,11 @@ public final class ReactorResearchHooks {
 		if (world == null || world.isRemote || te.slots == null) {
 			return false;
 		}
+		boolean touchedRod = false;
 		for (int i = 0; i < 12 && i < te.slots.length; i++) {
 			ItemStack stack = te.slots[i];
 			if (stack != null && stack.getItem() instanceof LeafiaRodItem) {
+				touchedRod = true;
 				LeafiaRodItem rod = (LeafiaRodItem) stack.getItem();
 				handleLeafiaFuel(te, i, 1.0);
 				ItemStack current = te.slots[i];
@@ -133,6 +135,9 @@ public final class ReactorResearchHooks {
 					}
 				}
 			}
+		}
+		if (touchedRod) {
+			te.markDirty();
 		}
 		return false;
 	}

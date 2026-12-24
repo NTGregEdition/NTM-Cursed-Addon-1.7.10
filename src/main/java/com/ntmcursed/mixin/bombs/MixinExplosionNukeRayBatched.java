@@ -30,22 +30,11 @@ public class MixinExplosionNukeRayBatched implements IMixinExplosionRay {
 
 	@Redirect(
 			method = "processChunk",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlock(IIILnet/minecraft/block/Block;II)Z", remap = false),
-			require = 0
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;setBlock(IIILnet/minecraft/block/Block;II)Z", remap = true),
+			remap = false,
+			require = 1
 	)
-	private boolean leafia$onProcessChunkSetBlockDev(World world, int x, int y, int z, Block block, int meta, int flags) {
-		if (y < this.leafia$lowestHeight) {
-			this.leafia$lowestHeight = y;
-		}
-		return world.setBlock(x, y, z, block, meta, flags);
-	}
-
-	@Redirect(
-			method = "processChunk",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;func_147465_d(IIILnet/minecraft/block/Block;II)Z", remap = false),
-			require = 0
-	)
-	private boolean leafia$onProcessChunkSetBlockSrg(World world, int x, int y, int z, Block block, int meta, int flags) {
+	private boolean leafia$onProcessChunkSetBlock(World world, int x, int y, int z, Block block, int meta, int flags) {
 		if (y < this.leafia$lowestHeight) {
 			this.leafia$lowestHeight = y;
 		}

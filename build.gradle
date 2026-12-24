@@ -177,6 +177,7 @@ task headlessIntegrationTest(type: Test, dependsOn: [makeStart, testDevJar, head
     testClassesDirs = sourceSets.integrationTest.output.classesDirs
     classpath = sourceSets.integrationTest.runtimeClasspath
     include '**/*IntegrationTestSuite.class'
+    jvmArgs '-Djava.awt.headless=true', '-Dapple.awt.UIElement=true', '-Dapple.awt.BackgroundOnly=true'
     testLogging {
         events 'passed', 'skipped', 'failed', 'standardOut', 'standardError'
         showStandardStreams = true

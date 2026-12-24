@@ -62,19 +62,11 @@ public abstract class MixinEntityFalloutRain extends EntityExplosionChunkloading
 
 	@Inject(
 			method = {"onUpdate", "func_70071_h_"},
-			at = @At(value = "INVOKE", target = "Lcom/hbm/entity/effect/EntityFalloutRain;setDead()V", remap = false),
-			require = 0
+			at = @At(value = "INVOKE", target = "Lcom/hbm/entity/effect/EntityFalloutRain;setDead()V", remap = true),
+			remap = false,
+			require = 1
 	)
-	private void leafia$onFinishDev(CallbackInfo ci) {
-		FalloutHooks.onFalloutFinished((EntityFalloutRain) (Object) this, this.leafia$digammaFallout, this.leafia$endothermicFallout);
-	}
-
-	@Inject(
-			method = {"onUpdate", "func_70071_h_"},
-			at = @At(value = "INVOKE", target = "Lcom/hbm/entity/effect/EntityFalloutRain;func_70106_y()V", remap = false),
-			require = 0
-	)
-	private void leafia$onFinishSrg(CallbackInfo ci) {
+	private void leafia$onFinish(CallbackInfo ci) {
 		FalloutHooks.onFalloutFinished((EntityFalloutRain) (Object) this, this.leafia$digammaFallout, this.leafia$endothermicFallout);
 	}
 

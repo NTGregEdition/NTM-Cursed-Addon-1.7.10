@@ -7,10 +7,12 @@ import com.google.gson.JsonPrimitive;
 import com.hbm.blocks.BlockDummyable;
 import com.hbm.blocks.ModBlocks;
 import com.hbm.handler.radiation.ChunkRadiationManager;
+import com.hbm.inventory.FluidStack;
 import com.hbm.inventory.RecipesCommon.AStack;
 import com.hbm.inventory.RecipesCommon.ComparableStack;
 import com.hbm.inventory.RecipesCommon.MetaBlock;
 import com.hbm.inventory.container.ContainerMachineDiFurnaceRTG;
+import com.hbm.inventory.fluid.FluidType;
 import com.hbm.inventory.fluid.Fluids;
 import com.hbm.inventory.recipes.AssemblyMachineRecipes;
 import com.hbm.inventory.recipes.ChemicalPlantRecipes;
@@ -27,6 +29,7 @@ import com.hbm.inventory.recipes.loader.GenericRecipe;
 import com.hbm.items.ModItems;
 import com.hbm.items.machine.ItemBatteryPack.EnumBatteryPack;
 import com.hbm.main.MainRegistry;
+import com.hbm.saveddata.TomSaveData;
 import com.hbm.tileentity.machine.TileEntityDiFurnaceRTG;
 import com.hbm.tileentity.machine.TileEntityHeaterFirebox;
 import com.hbm.tileentity.machine.TileEntityHeaterOven;
@@ -37,6 +40,7 @@ import com.hbm.tileentity.machine.storage.TileEntityCrateBase;
 import com.hbm.tileentity.machine.storage.TileEntityCrateTungsten;
 import com.hbm.tileentity.machine.storage.TileEntityMachineBattery;
 import com.hbm.util.fauxpointtwelve.BlockPos;
+import com.ntmcursed.CommandLeaf;
 import com.ntmcursed.CursedAddon;
 import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodCrafting;
 import com.ntmcursed.contents.control.fuel.nuclearfuel.LeafiaRodItem;
@@ -46,6 +50,7 @@ import com.ntmcursed.contents.machines.elevators.EvPulleyTE;
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity;
 import com.ntmcursed.contents.machines.elevators.car.chips.EvChipS6;
 import com.ntmcursed.contents.machines.elevators.floors.EvFloorTE;
+import com.ntmcursed.contents.machines.elevators.items.radio.EvRadioItem;
 import com.ntmcursed.contents.machines.elevators.weight.EvWeightEntity;
 import com.ntmcursed.contents.machines.processing.solblaster.recipes.SolBlasterRecipes;
 import com.ntmcursed.contents.machines.reactors.apr.blocks.core.APRCoreTE;
@@ -55,6 +60,8 @@ import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.PWRCompone
 import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.control.PWRControlTE;
 import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.element.PWRElementTE;
 import com.ntmcursed.contents.machines.reactors.pwr.blocks.components.terminal.PWRTerminalTE;
+import com.ntmcursed.contents.machines.reactors.pwr.blocks.wreckage.PWRMeshedWreck;
+import com.ntmcursed.contents.machines.reactors.pwr.blocks.wreckage.PWRMeshedWreckEntity;
 import com.ntmcursed.contents.machines.reactors.pwr.debris.PWRDebrisCrafting;
 import com.ntmcursed.contents.nonmachines.storage.items.CrateLabelContainer;
 import com.ntmcursed.controlpanel.Control;
@@ -69,6 +76,8 @@ import com.ntmcursed.controlpanel.nodes.NodeMath;
 import com.ntmcursed.controlpanel.nodes.NodeMath.Operation;
 import com.ntmcursed.controlpanel.types.DataValue;
 import com.ntmcursed.controlpanel.types.DataValueFloat;
+import com.ntmcursed.dev.container_utility.LeafiaPacketReceiver;
+import com.ntmcursed.dfc.CursedFluids;
 import com.ntmcursed.dfc.DfcRecipes;
 import com.ntmcursed.dfc.block.CursedBlocks;
 import com.ntmcursed.dfc.item.CursedItems;
@@ -88,6 +97,7 @@ import com.ntmcursed.init.Wave3LftrRegistrar;
 import com.ntmcursed.init.Wave3MixingVatRegistrar;
 import com.ntmcursed.init.Wave4CombatRegistrar;
 import com.ntmcursed.init.Wave4GearRegistrar;
+import com.ntmcursed.interfaces.bombs.IMixinTomSaveData;
 import com.ntmcursed.interfaces.building.IMixinTileEntityCrate;
 import com.ntmcursed.interfaces.rods.IDiFurnaceRTGAccess;
 import com.ntmcursed.test.ipc.TestIpcProtocol;
@@ -108,6 +118,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.play.server.S09PacketHeldItemChange;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
@@ -298,6 +309,7 @@ public final class Wave5ServerTests {
 				player.inventory.setInventorySlotContents(5, new ItemStack(Wave4GearRegistrar.advisor));
 			}
 			player.inventory.currentItem = 5;
+			player.playerNetServerHandler.sendPacket(new S09PacketHeldItemChange(5));
 			player.inventoryContainer.detectAndSendChanges();
 			AdvisorItem.setCover(player, true);
 			FMLNetworkHandler.openGui(player, CursedAddon.instance, Wave4GearRegistrar.GUI_ID_ADVISOR, world, 0, 0, 0);
@@ -309,6 +321,7 @@ public final class Wave5ServerTests {
 				player.inventory.setInventorySlotContents(4, missileStack);
 			}
 			player.inventory.currentItem = 4;
+			player.playerNetServerHandler.sendPacket(new S09PacketHeldItemChange(4));
 			player.inventoryContainer.detectAndSendChanges();
 			Wave4CombatRegistrar.missile_customnuke.onItemRightClick(missileStack, world, player);
 			expectedGuiClass = "CustomNukeMissileUI";
@@ -430,10 +443,12 @@ public final class Wave5ServerTests {
 			}
 			ElevatorEntity cab = (ElevatorEntity) e;
 			if (cab.pulley != null) {
-				cab.pulley.setPower(50L);
+				cab.pulley.setPower(cab.pulley.getMaxPower());
 			}
 			EntityPlayerMP plr = findPlayer(srv, TestIpcProtocol.getString(args, "username", ""));
 			cab.onButtonServer("floor" + floor, plr);
+			// Press door-close button right after floor call so EvChipS6 skips the 60-tick idle hold
+			cab.onButtonServer("close", plr);
 			out.addProperty("calledFloor", floor);
 			out.addProperty("targetFloorsCount", cab.targetFloors.size());
 			out.addProperty("startY", cab.posY);
@@ -447,6 +462,123 @@ public final class Wave5ServerTests {
 		} else if ("cleanup".equals(action)) {
 			int removed = cleanupZoneEntities(world);
 			out.addProperty("removedCount", removed);
+		} else if ("syncMachineToPlayer".equals(action)) {
+			String key = TestIpcProtocol.getString(args, "key", "").trim().toLowerCase();
+			EntityPlayerMP plr = findPlayer(srv, TestIpcProtocol.getString(args, "username", ""));
+			BlockPos pos = MACHINE_COORDS.get(key);
+			if (pos == null && "pwr".equals(key)) {
+				pos = MACHINE_COORDS.get("pwr_terminal");
+			}
+			TileEntity te = pos != null ? world.getTileEntity(pos.getX(), pos.getY(), pos.getZ()) : null;
+			if (pos != null) {
+				world.markBlockForUpdate(pos.getX(), pos.getY(), pos.getZ());
+			}
+			if (plr != null && te != null) {
+				if (te instanceof PWRTerminalTE) {
+					PWRTerminalTE terminal = (PWRTerminalTE) te;
+					terminal.onPlayerValidate(plr);
+					PWRData core = terminal.getLinkedCoreDiagnosis();
+					if (core != null && core.corePos != null) {
+						TileEntity coreTe = world.getTileEntity(core.corePos.getX(), core.corePos.getY(), core.corePos.getZ());
+						if (coreTe instanceof LeafiaPacketReceiver) {
+							((LeafiaPacketReceiver) coreTe).onPlayerValidate(plr);
+						}
+					}
+				} else if (te instanceof LeafiaPacketReceiver) {
+					((LeafiaPacketReceiver) te).onPlayerValidate(plr);
+				}
+			}
+			out.addProperty("synced", te != null);
+			out.addProperty("key", key);
+			out.addProperty("teClass", te != null ? te.getClass().getName() : "none");
+			return out;
+		} else if ("wave6_rmcache_seed".equals(action)) {
+			PWRMeshedWreck.rmCache.put(new BlockPos(0, -1, 0), new PWRMeshedWreckEntity());
+			out.addProperty("sizeAfterPut", PWRMeshedWreck.rmCache.size());
+			out.addProperty("emptyAfterPut", PWRMeshedWreck.rmCache.isEmpty());
+			return out;
+		} else if ("wave6_rmcache_check".equals(action)) {
+			out.addProperty("size", PWRMeshedWreck.rmCache.size());
+			out.addProperty("empty", PWRMeshedWreck.rmCache.isEmpty());
+			return out;
+		} else if ("wave6_set_seismic".equals(action)) {
+			TomSaveData tomData = TomSaveData.forWorld(world);
+			if (!(tomData instanceof IMixinTomSaveData)) {
+				throw new AssertionError("TomSaveData does not implement IMixinTomSaveData");
+			}
+			float val = (float) TestIpcProtocol.getDouble(args, "value", 0.0D);
+			((IMixinTomSaveData) tomData).leafia$setSeismic(val);
+			tomData.markDirty();
+			out.addProperty("seismic", (double) ((IMixinTomSaveData) tomData).leafia$getSeismic());
+			return out;
+		} else if ("wave6_run_commandleaf".equals(action)) {
+			Object rawCmd = srv.getCommandManager().getCommands().get("hbmleaf");
+			if (!(rawCmd instanceof CommandLeaf)) {
+				throw new AssertionError("Expected CommandLeaf registered as /hbmleaf, got " + rawCmd);
+			}
+			CommandLeaf leafCmd = (CommandLeaf) rawCmd;
+			EntityPlayerMP plr = findPlayer(srv, TestIpcProtocol.getString(args, "username", ""));
+			ICommandSender cmdSender = plr != null ? (ICommandSender) plr : srv;
+			leafCmd.processCommand(cmdSender, new String[] { "eases" });
+			leafCmd.processCommand(cmdSender, new String[] { "visualizer", "display", "all" });
+			leafCmd.processCommand(cmdSender, new String[] { "shake", "?" });
+			out.addProperty("ok", true);
+			out.addProperty("subcommandsExecuted", 3);
+			out.addProperty("commandClass", leafCmd.getClass().getName());
+			return out;
+		} else if ("wave6_give_ev_radio".equals(action)) {
+			EntityPlayerMP plr = findPlayer(srv, TestIpcProtocol.getString(args, "username", ""));
+			if (plr == null) {
+				throw new IllegalStateException("No matching player connected on server for wave6_give_ev_radio");
+			}
+			int slot = TestIpcProtocol.getInt(args, "slot", 3);
+			ItemStack radio = new ItemStack(Wave3ElevatorRegistrar.ev_radio);
+			plr.inventory.setInventorySlotContents(slot, radio);
+			plr.inventory.currentItem = slot;
+			plr.playerNetServerHandler.sendPacket(new S09PacketHeldItemChange(slot));
+			plr.inventoryContainer.detectAndSendChanges();
+			out.addProperty("given", true);
+			out.addProperty("slot", slot);
+			return out;
+		} else if ("wave6_inspect_ev_radio".equals(action)) {
+			EntityPlayerMP plr = findPlayer(srv, TestIpcProtocol.getString(args, "username", ""));
+			if (plr == null) {
+				throw new IllegalStateException("No matching player connected on server for wave6_inspect_ev_radio");
+			}
+			int slot = TestIpcProtocol.getInt(args, "slot", plr.inventory.currentItem);
+			ItemStack stack = plr.inventory.getStackInSlot(slot);
+			boolean isRadio = stack != null && stack.getItem() instanceof EvRadioItem;
+			NBTTagCompound tag = isRadio ? stack.getTagCompound() : null;
+			out.addProperty("slot", slot);
+			out.addProperty("currentItem", plr.inventory.currentItem);
+			out.addProperty("isEvRadio", isRadio);
+			out.addProperty("hasNbt", tag != null);
+			if (tag != null) {
+				out.addProperty("up", tag.getString("up"));
+				out.addProperty("down", tag.getString("down"));
+				out.addProperty("idle", tag.getString("idle"));
+			}
+			return out;
+		} else if ("wave6_verify_toxic_hazard".equals(action)) {
+			com.ntmcursed.hazards.types.HazardTypeToxic toxic = com.ntmcursed.hazards.types.HazardTypeToxic.INSTANCE;
+			float pb = com.hbm.hazard.HazardSystem.getHazardLevelFromStack(new ItemStack(ModItems.ingot_lead), toxic);
+			float be = com.hbm.hazard.HazardSystem.getHazardLevelFromStack(new ItemStack(ModItems.ingot_beryllium), toxic);
+			float cd = com.hbm.hazard.HazardSystem.getHazardLevelFromStack(new ItemStack(ModItems.ingot_cadmium), toxic);
+			float as = com.hbm.hazard.HazardSystem.getHazardLevelFromStack(new ItemStack(ModItems.ingot_arsenic), toxic);
+			EntityIronGolem dummy = new EntityIronGolem(world);
+			dummy.setLocationAndAngles(SCRATCH_X + 0.5D, SCRATCH_Y + 1.0D, SCRATCH_Z + 0.5D, 0.0F, 0.0F);
+			toxic.onUpdate(dummy, 5.0F, new ItemStack(ModItems.ingot_cadmium));
+			boolean hasWeakness = dummy.isPotionActive(net.minecraft.potion.Potion.weakness);
+			boolean hasSlowness = dummy.isPotionActive(net.minecraft.potion.Potion.moveSlowdown);
+			boolean hasHunger = dummy.isPotionActive(net.minecraft.potion.Potion.hunger);
+			out.addProperty("pb", pb);
+			out.addProperty("be", be);
+			out.addProperty("cd", cd);
+			out.addProperty("as", as);
+			out.addProperty("hasWeakness", hasWeakness);
+			out.addProperty("hasSlowness", hasSlowness);
+			out.addProperty("hasHunger", hasHunger);
+			return out;
 		}
 		out.add("pwr", inspectLivePwrInternal(world));
 		out.add("elevator", inspectElevatorInternal(world));
@@ -573,8 +705,10 @@ public final class Wave5ServerTests {
 		if (batteryElectro.outputFluid == null || batteryElectro.outputFluid.length == 0 || batteryElectro.outputFluid[0] == null) {
 			throw new AssertionError("chem.leafia.battery_electro missing outputFluid");
 		}
-		requireNonNullOutput(ChemicalPlantRecipes.INSTANCE.recipeNameMap, "chem.leafia.flibe", "ChemicalPlantRecipes");
-		requireNonNullOutput(ChemicalPlantRecipes.INSTANCE.recipeNameMap, "chem.leafia.cryointer", "ChemicalPlantRecipes");
+		GenericRecipe flibe = requireNonNullOutput(ChemicalPlantRecipes.INSTANCE.recipeNameMap, "chem.leafia.flibe", "ChemicalPlantRecipes");
+		assertOutputFluidContains(flibe, "chem.leafia.flibe", CursedFluids.FLUORIDE);
+		GenericRecipe cryointer = requireNonNullOutput(ChemicalPlantRecipes.INSTANCE.recipeNameMap, "chem.leafia.cryointer", "ChemicalPlantRecipes");
+		assertOutputFluidContains(cryointer, "chem.leafia.cryointer", CursedFluids.cryointer);
 		requireNonNullOutput(PlasmaForgeRecipes.INSTANCE.recipeNameMap, "plsm.leafia.dfcpulser", "PlasmaForgeRecipes");
 		CrucibleRecipe tnalloy = CrucibleRecipes.INSTANCE.recipeNameMap.get("crucible.leafia.tnalloy");
 		if (tnalloy == null || tnalloy.output == null || tnalloy.output.length == 0 || tnalloy.output[0] == null) {
@@ -651,15 +785,62 @@ public final class Wave5ServerTests {
 	}
 
 	private static ItemStack requireNonNullAssemblerOutput(Map<String, GenericRecipe> map, String key) {
-		return requireNonNullOutput(map, key, "AssemblyMachineRecipes");
+		GenericRecipe recipe = requireNonNullOutput(map, key, "AssemblyMachineRecipes");
+		return extractPrimaryOutput(recipe, key);
 	}
 
-	private static ItemStack requireNonNullOutput(Map<String, ? extends GenericRecipe> map, String key, String registry) {
+	private static GenericRecipe requireNonNullOutput(Map<String, ? extends GenericRecipe> map, String key, String registry) {
 		GenericRecipe recipe = map.get(key);
 		if (recipe == null) {
 			throw new AssertionError("Missing recipe '" + key + "' in " + registry);
 		}
-		return extractPrimaryOutput(recipe, key);
+		if (!hasNonEmptyOutputItem(recipe) && !hasNonEmptyOutputFluid(recipe)) {
+			throw new AssertionError("Recipe '" + key + "' in " + registry + " has both null/empty outputItem and outputFluid");
+		}
+		return recipe;
+	}
+
+	private static boolean hasNonEmptyOutputItem(GenericRecipe recipe) {
+		if (recipe == null || recipe.outputItem == null || recipe.outputItem.length == 0) {
+			return false;
+		}
+		for (int i = 0; i < recipe.outputItem.length; i++) {
+			if (recipe.outputItem[i] != null) {
+				ItemStack stack = recipe.outputItem[i].getSingle();
+				if (stack != null && stack.getItem() != null) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasNonEmptyOutputFluid(GenericRecipe recipe) {
+		if (recipe == null || recipe.outputFluid == null || recipe.outputFluid.length == 0) {
+			return false;
+		}
+		for (int i = 0; i < recipe.outputFluid.length; i++) {
+			FluidStack fs = recipe.outputFluid[i];
+			if (fs != null && fs.type != null && fs.type != Fluids.NONE && fs.fill > 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static void assertOutputFluidContains(GenericRecipe recipe, String key, FluidType expectedFluid) {
+		if (expectedFluid == null) {
+			throw new AssertionError("Expected fluid for recipe '" + key + "' is null");
+		}
+		if (recipe != null && recipe.outputFluid != null) {
+			for (int i = 0; i < recipe.outputFluid.length; i++) {
+				FluidStack fs = recipe.outputFluid[i];
+				if (fs != null && fs.type == expectedFluid && fs.fill > 0) {
+					return;
+				}
+			}
+		}
+		throw new AssertionError("Recipe '" + key + "' missing expected fluid '" + expectedFluid.getName() + "' in outputFluid");
 	}
 
 	private static ItemStack extractPrimaryOutput(GenericRecipe recipe, String key) {
@@ -1254,10 +1435,6 @@ public final class Wave5ServerTests {
 			}
 			BlockPos bufPos = placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_buffer, cx, y0, cz, 0);
 			BlockPos pulleyPos = placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_pulley, cx, y0 + 12, cz, 0);
-			for (int sy = y0; sy <= y0 + 11; sy++) {
-				world.setBlock(cx, sy, cz - 1, Wave3ElevatorRegistrar.elevator_shaft, 0, 3);
-				world.setBlockMetadataWithNotify(cx, sy, cz - 1, 0, 3);
-			}
 			BlockPos floor1Pos = placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_s6floor, cx, y0, cz + 1, 0);
 			BlockPos floor2Pos = placeBlockOrDummyable(world, placer, Wave3ElevatorRegistrar.elevator_s6floor, cx, y0 + 6, cz + 1, 0);
 
@@ -1272,23 +1449,48 @@ public final class Wave5ServerTests {
 				f2Te.markDirty();
 			}
 
-			// Power the pulley via HBM lithium battery + red cable
-			world.setBlock(cx + 1, y0 + 11, cz, ModBlocks.red_cable, 0, 3);
-			world.setBlock(cx + 2, y0 + 11, cz, ModBlocks.machine_lithium_battery, 0, 3);
-			TileEntity batTe = world.getTileEntity(cx + 2, y0 + 11, cz);
-			if (batTe instanceof TileEntityMachineBattery) {
-				TileEntityMachineBattery bat = (TileEntityMachineBattery) batTe;
-				bat.power = bat.getMaxPower();
-				bat.redLow = (short) TileEntityMachineBattery.mode_output;
-				bat.markDirty();
-			}
-
 			TileEntity pulleyRaw = world.getTileEntity(pulleyPos.getX(), pulleyPos.getY(), pulleyPos.getZ());
 			if (!(pulleyRaw instanceof EvPulleyTE)) {
 				throw new IllegalStateException("Expected EvPulleyTE at " + pulleyPos);
 			}
 			EvPulleyTE pulley = (EvPulleyTE) pulleyRaw;
-			pulley.setPower(50L);
+
+			// Compute shaft & counterweight position from pulley orientation (matching EvWeightEntity.onEntityUpdate)
+			ForgeDirection pulleyFace = ForgeDirection.getOrientation(pulley.getBlockMetadata() - 10);
+			ForgeDirection weightDir = pulleyFace.getOpposite();
+			float weightAngle = EvWeightEntity.horizontalAngle(weightDir);
+			net.minecraft.util.Vec3 weightSnap = new com.ntmcursed.dev.math.FiaMatrix(
+					net.minecraft.util.Vec3.createVectorHelper(pulleyPos.getX() + 0.5D, y0 + 8.0D, pulleyPos.getZ() + 0.5D))
+					.rotateY(-weightAngle).translate(1.40625D, 0.0D, 0.0D).position;
+			int shaftX = net.minecraft.util.MathHelper.floor_double(weightSnap.xCoord);
+			int shaftZ = net.minecraft.util.MathHelper.floor_double(weightSnap.zCoord);
+			for (int sy = y0; sy <= y0 + 11; sy++) {
+				world.setBlock(shaftX, sy, shaftZ, Wave3ElevatorRegistrar.elevator_shaft, 0, 3);
+				world.setBlockMetadataWithNotify(shaftX, sy, shaftZ, 0, 3);
+			}
+
+			// Power the pulley at its exact portOffset via HBM lithium battery (meta=10+dir into cable) + red cable
+			ForgeDirection portOffset = pulleyFace.getOpposite().getRotation(ForgeDirection.UP);
+			int cableX = pulleyPos.getX() + portOffset.offsetX;
+			int cableY = pulleyPos.getY() - 1;
+			int cableZ = pulleyPos.getZ() + portOffset.offsetZ;
+			int batX = cableX + portOffset.offsetX;
+			int batZ = cableZ + portOffset.offsetZ;
+			int batMeta = 10 + portOffset.getOpposite().ordinal();
+			world.setBlock(cableX, cableY, cableZ, ModBlocks.red_cable, 0, 3);
+			world.setBlock(batX, cableY, batZ, ModBlocks.machine_lithium_battery, batMeta, 3);
+			// MachineBattery.onBlockAdded resets meta via setDefaultDirection; restore batMeta so TilePortShapes.solderer(meta-10) connects into cable
+			world.setBlockMetadataWithNotify(batX, cableY, batZ, batMeta, 3);
+			TileEntity batTe = world.getTileEntity(batX, cableY, batZ);
+			if (batTe instanceof TileEntityMachineBattery) {
+				TileEntityMachineBattery bat = (TileEntityMachineBattery) batTe;
+				bat.power = bat.getMaxPower();
+				bat.redLow = (short) TileEntityMachineBattery.mode_output;
+				bat.redHigh = (short) TileEntityMachineBattery.mode_output;
+				bat.getRelevantMode(false);
+				bat.markDirty();
+			}
+			pulley.setPower(pulley.getMaxPower());
 
 			ElevatorEntity cab = new ElevatorEntity(world);
 			cab.setLocationAndAngles(cx + 0.5D, y0 + 0.1D, cz + 0.5D, 0.0F, 0.0F);
@@ -1304,19 +1506,20 @@ public final class Wave5ServerTests {
 			world.spawnEntityInWorld(cab);
 
 			EvWeightEntity weight = new EvWeightEntity(world);
-			weight.setLocationAndAngles(cx + 0.5D, y0 + 8.0D, cz - 0.5D, 0.0F, 0.0F);
+			weight.setLocationAndAngles(weightSnap.xCoord, y0 + 8.0D, weightSnap.zCoord, weightAngle, 0.0F);
 			world.spawnEntityInWorld(weight);
 
 			for (int i = 0; i < 4; i++) {
-				pulley.setPower(50L);
+				pulley.setPower(pulley.getMaxPower());
 				cab.onUpdate();
 				weight.onEntityUpdate();
 				pulley.updateEntity();
 			}
 
-			if (!cab.isEntityAlive() || !weight.isEntityAlive() || !(cab.controller instanceof EvChipS6)) {
+			if (!cab.isEntityAlive() || !weight.isEntityAlive() || !(cab.controller instanceof EvChipS6) || pulley.counterweight == null) {
 				throw new AssertionError("2-floor Elevator failed initialization: cabAlive=" + cab.isEntityAlive()
-						+ ", weightAlive=" + weight.isEntityAlive() + ", controller=" + cab.controller);
+						+ ", weightAlive=" + weight.isEntityAlive() + ", controller=" + cab.controller
+						+ ", hasCounterweight=" + (pulley.counterweight != null));
 			}
 
 			lastElevatorEntityId = cab.getEntityId();

@@ -1,9 +1,8 @@
 package com.ntmcursed.contents.machines.elevators;
 
-import api.hbm.energymk2.IEnergyConductorMK2;
 import api.hbm.energymk2.IEnergyReceiverMK2;
-import api.hbm.energymk2.Nodespace;
-import com.hbm.util.Compat;
+import com.hbm.tileentity.TileEntityLoadedBase;
+import com.hbm.tileentity.TilePort;
 import com.ntmcursed.contents.machines.elevators.car.ElevatorEntity;
 import com.ntmcursed.contents.machines.elevators.weight.EvWeightEntity;
 import com.ntmcursed.dev.container_utility.LeafiaPacket;
@@ -12,18 +11,15 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
-public class EvPulleyTE extends TileEntity implements IEnergyReceiverMK2, LeafiaPacketReceiver {
+public class EvPulleyTE extends TileEntityLoadedBase implements IEnergyReceiverMK2, LeafiaPacketReceiver {
 	public ElevatorEntity elevator;
 	public EvWeightEntity counterweight;
 	public double setupDistCabin = -1;
 	public double setupDistWeight = -1;
 	public static long consumption = 10;
 	long power = 0;
-	boolean loaded = true;
 
 	@Override
 	public void updateEntity() {
@@ -46,26 +42,22 @@ public class EvPulleyTE extends TileEntity implements IEnergyReceiverMK2, Leafia
 				counterweight.posY = yCoord - setupDistWeight + offset;
 			}
 			ForgeDirection face = ForgeDirection.getOrientation(getBlockMetadata() - 10);
-			ForgeDirection portOffset = face.getOpposite().getRotation(ForgeDirection.UP);
-			trySubscribePower(worldObj, xCoord + portOffset.offsetX, yCoord - 1, zCoord + portOffset.offsetZ, ForgeDirection.DOWN);
+			if (face != ForgeDirection.UNKNOWN) {
+				if (this.powerPorts == null) {
+					ForgeDirection portOffset = face.getOpposite().getRotation(ForgeDirection.UP);
+					int portX = xCoord + portOffset.offsetX;
+					int portZ = zCoord + portOffset.offsetZ;
+					setupPowerPorts(new TilePort.PortDef[] {
+							TilePort.PortDef.make(portX, yCoord, portZ, ForgeDirection.DOWN)
+					});
+				}
+				updateAllPorts();
+				receivePower();
+			}
 			if (power >= consumption) {
 				power -= consumption;
 			}
 			LeafiaPacket._start(this).__write(0, power).__sendToAffectedClients();
-		}
-	}
-
-	private void trySubscribePower(World world, int x, int y, int z, ForgeDirection dir) {
-		TileEntity te = Compat.getTileStandard(world, x, y, z);
-		if (te instanceof IEnergyConductorMK2) {
-			IEnergyConductorMK2 con = (IEnergyConductorMK2) te;
-			if (!con.canConnect(dir.getOpposite())) {
-				return;
-			}
-			Nodespace.PowerNode node = Nodespace.getNode(world, x, y, z);
-			if (node != null && node.hasValidNet()) {
-				node.net.addReceiver(this);
-			}
 		}
 	}
 
@@ -85,26 +77,9 @@ public class EvPulleyTE extends TileEntity implements IEnergyReceiverMK2, Leafia
 	}
 
 	@Override
-	public boolean isLoaded() {
-		return loaded;
-	}
-
-	@Override
-	public void onChunkUnload() {
-		super.onChunkUnload();
-		loaded = false;
-	}
-
-	@Override
-	public void invalidate() {
-		super.invalidate();
-		loaded = false;
-	}
-
-	@Override
 	public void validate() {
 		super.validate();
-		loaded = true;
+		this.isLoaded = true;
 	}
 
 	@Override

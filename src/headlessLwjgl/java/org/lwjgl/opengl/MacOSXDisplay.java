@@ -44,6 +44,12 @@ public final class MacOSXDisplay implements DisplayImplementation {
 
     @Override
     public DisplayMode init() throws LWJGLException {
+        // Initialize AWT early so -Dapple.awt.UIElement=true / -Dapple.awt.BackgroundOnly=true
+        // locks NSApplication as background-only (zero macOS Dock/taskbar icon) before LWJGL native GL calls.
+        try {
+            java.awt.Toolkit.getDefaultToolkit();
+        } catch (Throwable ignored) {
+        }
         int width = readDimensionProperty("ntmcursed.headless.width", HeadlessBridge.DEFAULT_WIDTH);
         int height = readDimensionProperty("ntmcursed.headless.height", HeadlessBridge.DEFAULT_HEIGHT);
         HeadlessBridge.setDimensions(width, height);

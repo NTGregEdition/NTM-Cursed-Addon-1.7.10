@@ -25,5 +25,6 @@ public final class CursedNet {
 		wrapper.registerMessage(com.ntmcursed.controlpanel.ControlPanelUpdatePacket.Handler.class, com.ntmcursed.controlpanel.ControlPanelUpdatePacket.class, 5, Side.CLIENT);
 		wrapper.registerMessage(LeafiaParticlePacket.Handler.class, LeafiaParticlePacket.class, 6, Side.CLIENT);
 		wrapper.registerMessage(ShakecamPacket.Handler.class, ShakecamPacket.class, 7, Side.CLIENT);
+		wrapper.registerMessage(WorldGlobalSyncPacket.Handler.class, WorldGlobalSyncPacket.class, WorldGlobalSyncPacket.PACKET_ID, Side.CLIENT);
 	}
 }

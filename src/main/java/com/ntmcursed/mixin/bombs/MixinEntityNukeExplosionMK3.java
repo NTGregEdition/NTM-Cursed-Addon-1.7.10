@@ -14,7 +14,6 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -82,24 +81,11 @@ public abstract class MixinEntityNukeExplosionMK3 extends EntityExplosionChunklo
 
 	@Inject(
 			method = "statFacFleija",
-			at = @At(value = "INVOKE", target = "Lcom/hbm/entity/logic/EntityNukeExplosionMK3;setDead()V", remap = false),
-			require = 0
+			at = @At(value = "INVOKE", target = "Lcom/hbm/entity/logic/EntityNukeExplosionMK3;setDead()V", remap = true),
+			remap = false,
+			require = 1
 	)
-	private static void leafia$onStatFacFleijaDev(World world, double x, double y, double z, int r, CallbackInfoReturnable<EntityNukeExplosionMK3> cir) {
-		leafia$recordJammer(world, x, y, z);
-	}
-
-	@Inject(
-			method = "statFacFleija",
-			at = @At(value = "INVOKE", target = "Lcom/hbm/entity/logic/EntityNukeExplosionMK3;func_70106_y()V", remap = false),
-			require = 0
-	)
-	private static void leafia$onStatFacFleijaSrg(World world, double x, double y, double z, int r, CallbackInfoReturnable<EntityNukeExplosionMK3> cir) {
-		leafia$recordJammer(world, x, y, z);
-	}
-
-	@Unique
-	private static void leafia$recordJammer(World world, double x, double y, double z) {
+	private static void leafia$onStatFacFleija(World world, double x, double y, double z, int r, CallbackInfoReturnable<EntityNukeExplosionMK3> cir) {
 		if (world == null) return;
 		long now = world.getTotalWorldTime();
 		int dim = world.provider.dimensionId;
